@@ -9,8 +9,8 @@
     "prepare": "node build.mjs"
   },
   "dependencies": {
-    "@fontsource/bricolage-grotesque": "5.3.0",
-    "@fontsource/figtree": "5.3.0",
+    "@fontsource/bricolage-grotesque": "5.3.2",
+    "@fontsource/figtree": "5.3.1",
     "@solace/tokens": "workspace:*"
   }
 }
