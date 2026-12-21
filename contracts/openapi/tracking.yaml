@@ -18,7 +18,15 @@ tags:
   - name: system
     description: Platform plumbing, no user data
   - name: elements
-    description: The engineer-seeded element library (Tracking Service Spec, Elements)
+    description: The element library (Tracking Service Spec, Elements); published and retired versions
+  - name: admin-wording
+    description: The diagnostic word list and Tracking settings for staff (provisional screens; D61)
+  - name: admin-elements
+    description: The element builder for staff (admin screen 32, provisional; D61)
+  - name: admin-episode-models
+    description: The episode model builder for staff (admin screen 33, provisional; D61)
+  - name: admin-context-questions
+    description: The context question builder for staff (admin screen 34, provisional; D61)
   - name: sync
     description: Logging from the phone, offline first, replay-safe on client_entry_id (D49)
   - name: cycles
@@ -158,6 +166,37 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/tracking/episodes/{model}:
+    get:
+      operationId: getEpisodes
+      summary: My episodes of one model, oldest first, and today's day of the newest; facts only, never a forecast
+      tags: [cycles]
+      parameters:
+        - name: model
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z][a-z0-9_]*$"
+        - name: timeZone
+          in: query
+          description: The phone's time zone, for today's day.
+          schema:
+            type: string
+            default: Africa/Douala
+      responses:
+        "200":
+          description: The episodes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EpisodeSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/tracking/modules:
     get:
       operationId: listModules
@@ -192,9 +231,16 @@ paths:
               additionalProperties: false
               properties:
                 answer:
-                  description: The code of the chosen answer to the module's enrolment question.
+                  description: The code of the chosen answer to the module's enrolment question. Deprecated; send answers.
+                  deprecated: true
                   type: string
                   maxLength: 40
+                answers:
+                  description: Answers to the module's context questions, by question code; a skipped question is left out.
+                  type: object
+                  maxProperties: 3
+                  additionalProperties:
+                    $ref: "#/components/schemas/ContextAnswerValue"
                 reminderTime:
                   type: string
                   pattern: "^[0-2][0-9]:[0-5][0-9](:[0-5][0-9])?$"
@@ -244,10 +290,90 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/tracking/context-questions:
+    get:
+      operationId: listContextQuestions
+      summary: The published context questions (D61); answers can only switch rules off
+      tags: [modules]
+      responses:
+        "200":
+          description: The questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContextQuestion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/tracking/context-answers:
+    get:
+      operationId: getContextAnswers
+      summary: The person's answers by question code; audited
+      tags: [modules]
+      responses:
+        "200":
+          description: The answers; a skipped question is absent
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  $ref: "#/components/schemas/ContextAnswerValue"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/tracking/context-answers/{questionCode}:
+    parameters:
+      - name: questionCode
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+    put:
+      operationId: saveContextAnswer
+      summary: Answer a context question; needs tracking consent
+      tags: [modules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [value]
+              properties:
+                value:
+                  $ref: "#/components/schemas/ContextAnswerValue"
+      responses:
+        "204":
+          description: Saved
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: skipContextQuestion
+      summary: Skip a question again; the answer is deleted
+      tags: [modules]
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /v1/tracking/profile:
     get:
       operationId: getTrackingProfile
-      summary: Profile answers that can only switch rules off
+      summary: Profile answers that can only switch rules off. Deprecated; use context answers.
+      deprecated: true
       tags: [modules]
       responses:
         "200":
@@ -260,7 +386,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
     put:
       operationId: saveTrackingProfile
-      summary: Save the profile answers
+      summary: Save the profile answers as context answers. Deprecated; use context answers.
+      deprecated: true
       tags: [modules]
       requestBody:
         required: true
@@ -386,11 +513,11 @@ paths:
   /admin/v1/tracking/elements:
     get:
       operationId: adminListElements
-      summary: The element library, read-only
+      summary: The published elements a module may bind, read-only
       tags: [admin-modules]
       responses:
         "200":
-          description: Elements, as the phone sees them
+          description: Published elements, as the phone sees them
           content:
             application/json:
               schema:
@@ -401,6 +528,552 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /admin/v1/tracking/input-views:
+    get:
+      operationId: adminListInputViews
+      summary: The input views the app ships, read-only (registered by migration)
+      tags: [admin-elements]
+      responses:
+        "200":
+          description: The views, in the order the builder offers them
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InputView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/v1/tracking/element-icons:
+    get:
+      operationId: adminListElementIcons
+      summary: The icon keys the app ships for elements, read-only
+      tags: [admin-elements]
+      responses:
+        "200":
+          description: Icon keys
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/v1/tracking/element-versions:
+    get:
+      operationId: adminListElementVersions
+      summary: Every element version in every state, newest first within a code
+      tags: [admin-elements]
+      responses:
+        "200":
+          description: The versions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ElementVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: draftElement
+      summary: Draft a new element at v1, or a new version of a published one
+      description: |
+        A code no element has yet starts at v1. A code with a published version starts a new
+        version from the content sent; it is numbered when saved (adding enum values is a minor
+        version, any other change to the kind, value type or constraints a major one). Only one
+        draft or version in review per code. Operations or a Super admin.
+      tags: [admin-elements]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElementDraft"
+      responses:
+        "201":
+          $ref: "#/components/responses/ElementVersionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/element-versions/{elementVersionId}:
+    parameters:
+      - $ref: "#/components/parameters/ElementVersionId"
+    get:
+      operationId: adminGetElementVersion
+      summary: One element version with what stops it being submitted
+      tags: [admin-elements]
+      responses:
+        "200":
+          $ref: "#/components/responses/ElementVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: saveElementDraft
+      summary: Save a draft; the code cannot change
+      tags: [admin-elements]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElementDraft"
+      responses:
+        "200":
+          $ref: "#/components/responses/ElementVersionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/element-versions/{elementVersionId}/submission:
+    parameters:
+      - $ref: "#/components/parameters/ElementVersionId"
+    post:
+      operationId: submitElementVersion
+      summary: Send a complete draft for clinical review
+      tags: [admin-elements]
+      responses:
+        "200":
+          $ref: "#/components/responses/ElementVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/element-versions/{elementVersionId}/review:
+    parameters:
+      - $ref: "#/components/parameters/ElementVersionId"
+    post:
+      operationId: reviewElementVersion
+      summary: A Clinical reviewer who did not draft it approves, or returns it with comments
+      tags: [admin-elements]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [approve]
+              properties:
+                approve:
+                  type: boolean
+                comments:
+                  type: string
+                  maxLength: 4000
+      responses:
+        "200":
+          $ref: "#/components/responses/ElementVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/element-versions/{elementVersionId}/publication:
+    parameters:
+      - $ref: "#/components/parameters/ElementVersionId"
+    post:
+      operationId: publishElementVersion
+      summary: Publish an approved version; modules can bind it and the library refreshes
+      description: Older published versions stay published, because modules bind a version; retire them when nothing binds them.
+      tags: [admin-elements]
+      responses:
+        "200":
+          $ref: "#/components/responses/ElementVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/element-versions/{elementVersionId}/retirement:
+    parameters:
+      - $ref: "#/components/parameters/ElementVersionId"
+    post:
+      operationId: retireElementVersion
+      summary: Stop new modules binding a published version; what people logged stays readable
+      description: Refused while a module version that is not retired binds it.
+      tags: [admin-elements]
+      responses:
+        "200":
+          $ref: "#/components/responses/ElementVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/episode-model-versions:
+    get:
+      operationId: adminListEpisodeModelVersions
+      summary: Every episode model version in every state, newest first within a code
+      tags: [admin-episode-models]
+      responses:
+        "200":
+          description: The versions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EpisodeModelVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: draftEpisodeModel
+      summary: Draft a new episode model at v1, or the next version of one
+      description: |
+        Drafted from published elements. A code with versions starts the next number. Only one
+        draft or version in review per code. Operations or a Super admin.
+      tags: [admin-episode-models]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EpisodeModelDraft"
+      responses:
+        "201":
+          $ref: "#/components/responses/EpisodeModelVersionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/episode-model-versions/{episodeModelVersionId}:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeModelVersionId"
+    get:
+      operationId: adminGetEpisodeModelVersion
+      summary: One episode model version with what stops it being submitted
+      tags: [admin-episode-models]
+      responses:
+        "200":
+          $ref: "#/components/responses/EpisodeModelVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: saveEpisodeModelDraft
+      summary: Save a draft; the code and version cannot change
+      tags: [admin-episode-models]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EpisodeModelDraft"
+      responses:
+        "200":
+          $ref: "#/components/responses/EpisodeModelVersionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/episode-model-versions/{episodeModelVersionId}/test-run:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeModelVersionId"
+    post:
+      operationId: testEpisodeModelVersion
+      summary: The episodes this version finds in each synthetic history; nothing is stored
+      tags: [admin-episode-models]
+      responses:
+        "200":
+          description: One row per synthetic history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EpisodeTestRun"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /admin/v1/tracking/episode-model-versions/{episodeModelVersionId}/submission:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeModelVersionId"
+    post:
+      operationId: submitEpisodeModelVersion
+      summary: Send a complete draft for clinical review
+      tags: [admin-episode-models]
+      responses:
+        "200":
+          $ref: "#/components/responses/EpisodeModelVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/episode-model-versions/{episodeModelVersionId}/review:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeModelVersionId"
+    post:
+      operationId: reviewEpisodeModelVersion
+      summary: A Clinical reviewer who did not draft it approves, or returns it with comments
+      tags: [admin-episode-models]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [approve]
+              properties:
+                approve:
+                  type: boolean
+                comments:
+                  type: string
+                  maxLength: 4000
+      responses:
+        "200":
+          $ref: "#/components/responses/EpisodeModelVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/episode-model-versions/{episodeModelVersionId}/publication:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeModelVersionId"
+    post:
+      operationId: publishEpisodeModelVersion
+      summary: Publish an approved version; it replaces the code's published one and episodes are rebuilt
+      description: |
+        The older published version of the code is retired. Everyone who logged one of the model's
+        elements and still consents has their episodes for the code rebuilt. Refused when the
+        version has problems again (an element was retired, or a metric was dropped).
+      tags: [admin-episode-models]
+      responses:
+        "200":
+          $ref: "#/components/responses/EpisodeModelVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/episode-model-versions/{episodeModelVersionId}/retirement:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeModelVersionId"
+    post:
+      operationId: retireEpisodeModelVersion
+      summary: Stop using a published model; refused while a module version that is not retired reads it
+      tags: [admin-episode-models]
+      responses:
+        "200":
+          $ref: "#/components/responses/EpisodeModelVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/context-question-versions:
+    get:
+      operationId: adminListContextQuestionVersions
+      summary: Every context question version in every state, newest first within a code
+      tags: [admin-context-questions]
+      responses:
+        "200":
+          description: The versions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContextQuestionVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: draftContextQuestion
+      summary: Draft a new context question at v1, or the next version of one
+      description: |
+        A code with versions starts the next number. Only one draft or version in review per code.
+        Operations or a Super admin.
+      tags: [admin-context-questions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContextQuestionDraft"
+      responses:
+        "201":
+          $ref: "#/components/responses/ContextQuestionVersionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/context-question-versions/{contextQuestionVersionId}:
+    parameters:
+      - $ref: "#/components/parameters/ContextQuestionVersionId"
+    get:
+      operationId: adminGetContextQuestionVersion
+      summary: One context question version with what stops it being submitted
+      tags: [admin-context-questions]
+      responses:
+        "200":
+          $ref: "#/components/responses/ContextQuestionVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: saveContextQuestionDraft
+      summary: Save a draft; the code and version cannot change
+      tags: [admin-context-questions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContextQuestionDraft"
+      responses:
+        "200":
+          $ref: "#/components/responses/ContextQuestionVersionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/context-question-versions/{contextQuestionVersionId}/submission:
+    parameters:
+      - $ref: "#/components/parameters/ContextQuestionVersionId"
+    post:
+      operationId: submitContextQuestionVersion
+      summary: Send a complete draft for clinical review
+      tags: [admin-context-questions]
+      responses:
+        "200":
+          $ref: "#/components/responses/ContextQuestionVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/context-question-versions/{contextQuestionVersionId}/review:
+    parameters:
+      - $ref: "#/components/parameters/ContextQuestionVersionId"
+    post:
+      operationId: reviewContextQuestionVersion
+      summary: A Clinical reviewer who did not draft it approves, or returns it with comments
+      tags: [admin-context-questions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [approve]
+              properties:
+                approve:
+                  type: boolean
+                comments:
+                  type: string
+                  maxLength: 4000
+      responses:
+        "200":
+          $ref: "#/components/responses/ContextQuestionVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/context-question-versions/{contextQuestionVersionId}/publication:
+    parameters:
+      - $ref: "#/components/parameters/ContextQuestionVersionId"
+    post:
+      operationId: publishContextQuestionVersion
+      summary: Publish an approved version; it replaces the code's published one
+      description: |
+        The older published version of the code is retired. Stored answers stay, because a new
+        version keeps the type and every option of the published one.
+      tags: [admin-context-questions]
+      responses:
+        "200":
+          $ref: "#/components/responses/ContextQuestionVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/context-question-versions/{contextQuestionVersionId}/retirement:
+    parameters:
+      - $ref: "#/components/parameters/ContextQuestionVersionId"
+    post:
+      operationId: retireContextQuestionVersion
+      summary: Stop asking a published question; refused while a module version that is not retired asks or reads it
+      tags: [admin-context-questions]
+      responses:
+        "200":
+          $ref: "#/components/responses/ContextQuestionVersionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /admin/v1/tracking/modules:
     get:
       operationId: adminListModules
@@ -660,6 +1333,145 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /admin/v1/tracking/versions/{versionId}/rule-vocabulary:
+    parameters:
+      - $ref: "#/components/parameters/VersionId"
+    get:
+      operationId: getRuleVocabulary
+      summary: What the rule form may offer for this version (D61)
+      description: >-
+        The signals of the version's bound elements, the operators that can read each with the
+        comparisons they allow, and the "unless" fields. Rule validation uses the same lists.
+      tags: [admin-modules]
+      responses:
+        "200":
+          description: The rule vocabulary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleVocabulary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /admin/v1/tracking/context-questions:
+    get:
+      operationId: adminListContextQuestions
+      summary: The published context questions a module may ask and a rule may read
+      tags: [admin-modules]
+      responses:
+        "200":
+          description: The questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContextQuestion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/v1/tracking/synthetic-histories:
+    get:
+      operationId: listSyntheticHistories
+      summary: The made-up histories rules are tested against (recipes, never real patient data)
+      tags: [admin-modules]
+      responses:
+        "200":
+          description: The histories, seeded ones first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SyntheticHistory"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: addSyntheticHistory
+      summary: Adds a history from a recipe; histories are kept, never edited, so past test runs stay explainable
+      tags: [admin-modules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyntheticHistoryRequest"
+      responses:
+        "201":
+          description: The history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyntheticHistory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/versions/{versionId}/questions:
+    parameters:
+      - $ref: "#/components/parameters/VersionId"
+    put:
+      operationId: saveModuleQuestions
+      summary: The context questions asked on enrolment, in order; drafts only
+      tags: [admin-modules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 3
+              items:
+                type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/VersionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/versions/{versionId}/presentation:
+    parameters:
+      - $ref: "#/components/parameters/VersionId"
+    put:
+      operationId: saveModulePresentation
+      summary: How the app shows the module (D61), checked against its bound elements; drafts only
+      tags: [admin-modules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Presentation"
+      responses:
+        "200":
+          $ref: "#/components/responses/VersionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /admin/v1/tracking/versions/{versionId}/submission:
     parameters:
       - $ref: "#/components/parameters/VersionId"
@@ -738,6 +1550,173 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/wording-rules:
+    get:
+      operationId: adminListWordingRules
+      summary: The word list that rule messages are checked against
+      tags: [admin-wording]
+      responses:
+        "200":
+          description: Every rule, by language then kind
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WordingRule"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: addWordingRule
+      summary: A Clinical reviewer adds a word or phrase to block, or a phrase to allow
+      description: |
+        A pattern is a word or phrase, matched as whole words without case or accents. A trailing
+        * matches any ending (diagnos* blocks diagnosis and diagnostic). An ALLOW phrase is
+        removed before the BLOCK patterns are checked, so "not a diagnosis" can be said.
+      tags: [admin-wording]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WordingRuleRequest"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WordingRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/v1/tracking/wording-rules/{wordingRuleId}:
+    parameters:
+      - name: wordingRuleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: deleteWordingRule
+      summary: A Clinical reviewer removes a rule
+      tags: [admin-wording]
+      responses:
+        "204":
+          description: Removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /admin/v1/tracking/wording-check:
+    post:
+      operationId: checkWording
+      summary: Try a message against the word list, as saving a rule would
+      tags: [admin-wording]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text, language]
+              properties:
+                text:
+                  type: string
+                  maxLength: 1000
+                language:
+                  type: string
+                  enum: [en, fr]
+      responses:
+        "200":
+          description: Whether it passes, and the patterns that block it
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allowed, blockedBy]
+                properties:
+                  allowed:
+                    type: boolean
+                  blockedBy:
+                    type: array
+                    items:
+                      type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/v1/tracking/settings:
+    get:
+      operationId: adminListTrackingSettings
+      summary: Tracking settings, their defaults and limits
+      tags: [admin-wording]
+      responses:
+        "200":
+          description: Every setting
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TrackingSetting"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/v1/tracking/settings/{settingKey}:
+    parameters:
+      - name: settingKey
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+    put:
+      operationId: changeTrackingSetting
+      summary: Operations or a Super admin changes a setting, with a reason for the audit log
+      tags: [admin-wording]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [value, reason]
+              properties:
+                value:
+                  type: integer
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        "200":
+          description: The setting after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackingSetting"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/tracking/shares:
     get:
       operationId: listShares
@@ -1087,6 +2066,24 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    ElementVersionResponse:
+      description: The element version after the change
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ElementVersion"
+    EpisodeModelVersionResponse:
+      description: The episode model version after the change
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/EpisodeModelVersion"
+    ContextQuestionVersionResponse:
+      description: The context question version after the change
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ContextQuestionVersion"
     VersionResponse:
       description: The version after the change
       content:
@@ -1130,6 +2127,27 @@ components:
         pattern: "^[a-z][a-z0-9_]*$"
     ModuleId:
       name: moduleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ElementVersionId:
+      name: elementVersionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EpisodeModelVersionId:
+      name: episodeModelVersionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ContextQuestionVersionId:
+      name: contextQuestionVersionId
       in: path
       required: true
       schema:
@@ -1403,17 +2421,390 @@ components:
         inputView:
           type: string
           x-extensible-enum: [scale_5, duration_stepper, choice_chips, toggle, flow_calendar, event_marker, free_text]
+        viewProps:
+          $ref: "#/components/schemas/ViewProps"
         icon:
           type: string
         signals:
           type: array
           items:
             type: string
-            x-extensible-enum: [daily_value, cycle_length_days, period_days, very_heavy_days, cycle_event]
+            x-extensible-enum: [daily_value]
         labels:
           $ref: "#/components/schemas/ElementLabels"
         minAppVersion:
           type: string
+    ViewProps:
+      description: "The settings the element's input view takes, as the view's props schema allows (for example start for duration_stepper: where the stepper opens, in minutes)."
+      type: object
+      additionalProperties: true
+    InputView:
+      type: object
+      additionalProperties: false
+      required: [key, valueTypes, kinds, props, minAppVersion]
+      properties:
+        key:
+          type: string
+        valueTypes:
+          type: array
+          items:
+            type: string
+            enum: [INT, MINUTES, ENUM, BOOL, DATE, TEXT]
+        kinds:
+          type: array
+          items:
+            type: string
+            enum: [DAY_STATE, EVENT]
+        props:
+          description: "Each prop the view takes: its type (integer, string or boolean) and, for an integer, minimum and maximum."
+          type: object
+          additionalProperties:
+            type: object
+            required: [type]
+            properties:
+              type:
+                type: string
+                enum: [integer, string, boolean]
+              minimum:
+                type: integer
+              maximum:
+                type: integer
+        minAppVersion:
+          description: The oldest app build that ships the view.
+          type: string
+    ElementDraft:
+      type: object
+      additionalProperties: false
+      required: [code, kind, valueType, constraints, inputView, icon, labels]
+      properties:
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+          maxLength: 40
+        kind:
+          type: string
+          enum: [DAY_STATE, EVENT]
+        valueType:
+          type: string
+          enum: [INT, MINUTES, ENUM, BOOL, DATE, TEXT]
+        constraints:
+          description: "min/max for INT and MINUTES, step for MINUTES, values for ENUM (2 to 12), max length for TEXT."
+          type: object
+          additionalProperties: false
+          properties:
+            min:
+              type: integer
+            max:
+              type: integer
+            step:
+              type: integer
+            values:
+              type: array
+              maxItems: 12
+              items:
+                type: string
+                pattern: "^[a-z][a-z0-9_]*$"
+                maxLength: 40
+        inputView:
+          type: string
+          maxLength: 40
+        viewProps:
+          $ref: "#/components/schemas/ViewProps"
+        icon:
+          type: string
+          maxLength: 40
+        labels:
+          $ref: "#/components/schemas/ElementLabels"
+    ElementVersion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        version:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, IN_REVIEW, PUBLISHED, RETIRED]
+        kind:
+          type: string
+          enum: [DAY_STATE, EVENT]
+        valueType:
+          type: string
+          enum: [INT, MINUTES, ENUM, BOOL, DATE, TEXT]
+        constraints:
+          description: As the draft has them; a draft's may not fit its value type yet (see problems).
+          type: object
+          additionalProperties: true
+        inputView:
+          type: string
+        viewProps:
+          $ref: "#/components/schemas/ViewProps"
+        icon:
+          type: string
+        signals:
+          description: Derived, never typed in.
+          type: array
+          items:
+            type: string
+        labels:
+          $ref: "#/components/schemas/ElementLabels"
+        minAppVersion:
+          description: From the input view registry.
+          type: string
+        problems:
+          description: "What stops submission: labels, values, inputView, viewProps, icon, constraints."
+          type: array
+          items:
+            type: string
+        boundBy:
+          description: How many module versions that are not retired bind this version.
+          type: integer
+        reviews:
+          type: array
+          items:
+            type: object
+            properties:
+              reviewer:
+                type: string
+              decision:
+                type: string
+              comments:
+                type: string
+              decidedAt:
+                type: string
+                format: date-time
+        draftedBy:
+          type: string
+        approvedBy:
+          type: string
+        canApprove:
+          type: boolean
+        publishedAt:
+          type: string
+          format: date-time
+    EpisodeMetric:
+      type: object
+      additionalProperties: false
+      required: [code, kind, labels]
+      properties:
+        code:
+          description: Rules read it as the signal <model>.<code>.
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+          maxLength: 40
+        kind:
+          type: string
+          enum: [LENGTH_DAYS, ACTIVE_DAYS, DAYS_WITH_VALUE]
+        value:
+          description: The activity value counted; DAYS_WITH_VALUE only.
+          type: string
+          maxLength: 40
+        labels:
+          $ref: "#/components/schemas/Text"
+    EpisodeModelDraft:
+      type: object
+      additionalProperties: false
+      required: [code, startElement, activeValues, gapDays, span, metrics, labels]
+      properties:
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+          maxLength: 40
+        startElement:
+          description: A published EVENT element that marks a start.
+          type: string
+          maxLength: 40
+        endElement:
+          description: An optional published EVENT element that marks an end.
+          type: string
+          maxLength: 40
+        activityElement:
+          description: An optional published DAY_STATE element with named values whose active days make up the run.
+          type: string
+          maxLength: 40
+        activeValues:
+          description: Which values of the activity element count as active; empty without one.
+          type: array
+          maxItems: 12
+          items:
+            type: string
+            maxLength: 40
+        gapDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+        span:
+          type: string
+          enum: [UNTIL_NEXT_START, UNTIL_END]
+        metrics:
+          type: array
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/EpisodeMetric"
+        labels:
+          $ref: "#/components/schemas/Text"
+    EpisodeModelVersion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        version:
+          type: integer
+        status:
+          type: string
+          enum: [DRAFT, IN_REVIEW, PUBLISHED, RETIRED]
+        startElement:
+          type: string
+        endElement:
+          type: string
+        activityElement:
+          type: string
+        activeValues:
+          type: array
+          items:
+            type: string
+        gapDays:
+          type: integer
+        span:
+          type: string
+          enum: [UNTIL_NEXT_START, UNTIL_END]
+        metrics:
+          type: array
+          items:
+            $ref: "#/components/schemas/EpisodeMetric"
+        signals:
+          description: Derived, never typed in.
+          type: array
+          items:
+            type: string
+        labels:
+          $ref: "#/components/schemas/Text"
+        problems:
+          description: "What stops submission: start, end, activity, activeValues, span, metrics, labels."
+          type: array
+          items:
+            type: string
+        usedBy:
+          description: How many module versions that are not retired read this model.
+          type: integer
+        reviews:
+          type: array
+          items:
+            type: object
+            properties:
+              reviewer:
+                type: string
+              decision:
+                type: string
+              comments:
+                type: string
+              decidedAt:
+                type: string
+                format: date-time
+        draftedBy:
+          type: string
+        approvedBy:
+          type: string
+        canApprove:
+          type: boolean
+        publishedAt:
+          type: string
+          format: date-time
+    EpisodeTestRun:
+      type: object
+      required: [history, historyLabels, episodes]
+      properties:
+        history:
+          type: string
+        historyLabels:
+          $ref: "#/components/schemas/Text"
+        episodes:
+          description: Oldest first; the newest is never complete.
+          type: array
+          items:
+            type: object
+            required: [start, complete, metrics]
+            properties:
+              start:
+                type: string
+                format: date
+              end:
+                type: string
+                format: date
+              activeEnd:
+                type: string
+                format: date
+              complete:
+                type: boolean
+              metrics:
+                type: object
+                additionalProperties:
+                  type: integer
+    WordingRuleRequest:
+      type: object
+      additionalProperties: false
+      required: [language, pattern, kind]
+      properties:
+        language:
+          type: string
+          enum: [en, fr]
+        pattern:
+          type: string
+          minLength: 2
+          maxLength: 60
+        kind:
+          type: string
+          enum: [BLOCK, ALLOW]
+    WordingRule:
+      type: object
+      required: [id, language, pattern, kind]
+      properties:
+        id:
+          type: string
+          format: uuid
+        language:
+          type: string
+          enum: [en, fr]
+        pattern:
+          type: string
+        kind:
+          type: string
+          enum: [BLOCK, ALLOW]
+        createdBy:
+          description: Empty for the launch list, which came by migration.
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    TrackingSetting:
+      type: object
+      required: [key, value, defaultValue, min, max, unit]
+      properties:
+        key:
+          type: string
+          x-extensible-enum: [snooze_days, nudge_reminder_window_hours, nudge_risk_pause_days]
+        value:
+          type: integer
+        defaultValue:
+          type: integer
+        min:
+          type: integer
+        max:
+          type: integer
+        unit:
+          type: string
+          enum: [days, hours]
+        updatedBy:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
     ElementLabels:
       type: object
       additionalProperties: false
@@ -1630,6 +3021,93 @@ components:
           type: boolean
         position:
           type: integer
+        group:
+          $ref: "#/components/schemas/BindingGroup"
+    BindingGroup:
+      description: Elements shown together on the logging screen under one label, such as period start and end as "Period dates".
+      type: object
+      additionalProperties: false
+      required: [code, labels]
+      properties:
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+          maxLength: 40
+        labels:
+          $ref: "#/components/schemas/Text"
+    Presentation:
+      description: >-
+        How the app shows a module (Tracking Service Spec, Modules; D61), so the app never checks
+        module or element codes. Every part is optional; a text has both EN and FR.
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          description: The logging screen's title; the app's default otherwise.
+          $ref: "#/components/schemas/Text"
+        saveLabel:
+          description: The logging screen's save button; the app's default otherwise.
+          $ref: "#/components/schemas/Text"
+        episode:
+          $ref: "#/components/schemas/PresentationEpisode"
+        trends:
+          description: Signal keys the Trends screen charts, in order (daily_value:<element> or <model>.<metric>); every charted element otherwise.
+          type: array
+          maxItems: 12
+          items:
+            type: string
+        quickLog:
+          description: An element of this module offered as one tap on Home.
+          type: string
+        quickLogTitle:
+          description: The question over the one-tap element on Home; the element's name otherwise.
+          $ref: "#/components/schemas/Text"
+    PresentationEpisode:
+      description: An episode model whose current day shows in the logging header and whose past episodes Trends lists.
+      type: object
+      additionalProperties: false
+      required: [model, dayLabel]
+      properties:
+        model:
+          type: string
+        dayLabel:
+          description: 'Header wording with {{n}} for the day, e.g. "cycle day {{n}}".'
+          $ref: "#/components/schemas/Text"
+        historyTitle:
+          description: Title of the past-episodes card on Trends.
+          $ref: "#/components/schemas/Text"
+    EpisodeSummary:
+      type: object
+      required: [model, episodes]
+      properties:
+        model:
+          type: string
+        currentDay:
+          description: Day of the newest episode on the person's local day, counting its first day as 1.
+          type: integer
+        episodes:
+          description: Oldest first; the newest may be incomplete.
+          type: array
+          items:
+            type: object
+            required: [start, complete, metrics]
+            properties:
+              start:
+                type: string
+                format: date
+              end:
+                type: string
+                format: date
+              activeEnd:
+                type: string
+                format: date
+              complete:
+                type: boolean
+              metrics:
+                description: One number per metric of the model, for complete episodes.
+                type: object
+                additionalProperties:
+                  type: integer
     EnrolmentQuestion:
       type: object
       properties:
@@ -1674,7 +3152,17 @@ components:
         minAge:
           type: integer
         enrolmentQuestion:
+          description: Deprecated; modules ask context questions (questions).
+          deprecated: true
           $ref: "#/components/schemas/EnrolmentQuestion"
+        questions:
+          description: Codes of the context questions asked on enrolment, in order (at most 3).
+          type: array
+          maxItems: 3
+          items:
+            type: string
+        presentation:
+          $ref: "#/components/schemas/Presentation"
         reminderDefault:
           type: string
         elements:
@@ -1688,7 +3176,143 @@ components:
           type: boolean
         reminderTime:
           type: string
+    ContextAnswerValue:
+      description: true or false, an option code, or a list of option codes, by the question's type.
+      oneOf:
+        - type: boolean
+        - type: string
+          maxLength: 40
+        - type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 40
+    ContextQuestion:
+      type: object
+      required: [code, version, type, scope, labels, options]
+      properties:
+        code:
+          type: string
+        version:
+          type: integer
+        type:
+          type: string
+          x-extensible-enum: [YES_NO, ONE_CHOICE, MANY_CHOICES]
+        scope:
+          description: PROFILE questions are on the "About you for tracking" screen; ENROLMENT ones only when enrolling.
+          type: string
+          x-extensible-enum: [PROFILE, ENROLMENT]
+        labels:
+          description: '{"en": {"question": ...}, "fr": {"question": ...}}'
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              question:
+                type: string
+        options:
+          type: array
+          items:
+            type: object
+            required: [code, labels]
+            properties:
+              code:
+                type: string
+              labels:
+                $ref: "#/components/schemas/Text"
+    ContextQuestionOption:
+      type: object
+      additionalProperties: false
+      required: [code, labels]
+      properties:
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+          maxLength: 40
+        labels:
+          $ref: "#/components/schemas/Text"
+    ContextQuestionDraft:
+      type: object
+      additionalProperties: false
+      required: [code, type, scope, question, options]
+      properties:
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]*$"
+          maxLength: 40
+        type:
+          type: string
+          enum: [YES_NO, ONE_CHOICE, MANY_CHOICES]
+        scope:
+          type: string
+          enum: [PROFILE, ENROLMENT]
+        question:
+          $ref: "#/components/schemas/Text"
+        options:
+          description: The choices of a ONE_CHOICE or MANY_CHOICES question; empty for YES_NO.
+          type: array
+          maxItems: 12
+          items:
+            $ref: "#/components/schemas/ContextQuestionOption"
+    ContextQuestionVersion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        version:
+          type: integer
+        status:
+          type: string
+          enum: [DRAFT, IN_REVIEW, PUBLISHED, RETIRED]
+        type:
+          type: string
+          enum: [YES_NO, ONE_CHOICE, MANY_CHOICES]
+        scope:
+          type: string
+          enum: [PROFILE, ENROLMENT]
+        question:
+          $ref: "#/components/schemas/Text"
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContextQuestionOption"
+        problems:
+          description: "What stops submission: code, type, question, options."
+          type: array
+          items:
+            type: string
+        usedBy:
+          description: How many module versions that are not retired ask this question or read it in a rule's "unless".
+          type: integer
+        reviews:
+          type: array
+          items:
+            type: object
+            properties:
+              reviewer:
+                type: string
+              decision:
+                type: string
+              comments:
+                type: string
+              decidedAt:
+                type: string
+                format: date-time
+        draftedBy:
+          type: string
+        approvedBy:
+          type: string
+        canApprove:
+          type: boolean
+        publishedAt:
+          type: string
+          format: date-time
     TrackingProfile:
+      description: Deprecated; use context answers.
+      deprecated: true
       type: object
       additionalProperties: false
       properties:
@@ -1728,7 +3352,7 @@ components:
           description: The rule's template in the app language, filled from the evidence.
           type: string
         evidence:
-          description: The thresholds and the exact cycles or days used, for the chart. Never notes.
+          description: The thresholds and the exact episodes or days used, for the chart. Never notes.
           type: object
         createdAt:
           type: string
@@ -1843,7 +3467,12 @@ components:
           items:
             type: object
             properties:
+              question:
+                description: The context question's code; its answer switches the rule off.
+                type: string
               field:
+                description: Deprecated; name a question instead.
+                deprecated: true
                 type: string
                 enum: [pcos_status, trying_to_conceive, treatments, enrolment_answer]
               equals: {}
@@ -1879,13 +3508,14 @@ components:
       required: [signal, operator, comparison, threshold]
       properties:
         signal:
+          description: daily_value, or an episode signal (<model>.<metric>); the rule vocabulary lists what a version may use
           type: string
-          enum: [daily_value, cycle_length_days, period_days, very_heavy_days]
+          x-extensible-enum: [daily_value, menstrual_cycle.length_days, menstrual_cycle.period_days, menstrual_cycle.very_heavy_days]
         element:
           type: string
         operator:
           type: string
-          enum: [consecutive_cycles, days_in_window, average_in_window]
+          x-extensible-enum: [consecutive_episodes, days_in_window, average_in_window]
         comparison:
           type: string
           enum: [gt, gte, lt, lte, eq, in]
@@ -1935,7 +3565,17 @@ components:
         minAge:
           type: integer
         enrolmentQuestion:
+          description: Deprecated; modules ask context questions (questions).
+          deprecated: true
           $ref: "#/components/schemas/EnrolmentQuestion"
+        questions:
+          description: Codes of the context questions asked on enrolment, in order (at most 3).
+          type: array
+          maxItems: 3
+          items:
+            type: string
+        presentation:
+          $ref: "#/components/schemas/Presentation"
         reminderDefault:
           type: string
         elements:
@@ -1977,11 +3617,90 @@ components:
         publishedAt:
           type: string
           format: date-time
+    RuleVocabulary:
+      type: object
+      required: [signals, operators, unlessFields]
+      properties:
+        signals:
+          type: array
+          items:
+            type: object
+            required: [key, signal, kind, valueType, values, operators]
+            properties:
+              key:
+                description: daily_value:<element>, or the episode signal's code
+                type: string
+              signal:
+                description: daily_value, or an episode signal (<model>.<metric>)
+                type: string
+              element:
+                description: The element, for daily signals
+                type: [string, "null"]
+              kind:
+                type: string
+                x-extensible-enum: [DAILY, EPISODE]
+              labels:
+                description: The episode metric's name, for episode signals
+                $ref: "#/components/schemas/Text"
+              valueType:
+                type: string
+                enum: [INT, MINUTES, ENUM, BOOL, DATE, TEXT]
+              values:
+                description: The allowed values of an ENUM element; empty otherwise
+                type: array
+                items:
+                  type: string
+              operators:
+                type: array
+                items:
+                  type: object
+                  required: [code, comparisons]
+                  properties:
+                    code:
+                      type: string
+                      x-extensible-enum: [consecutive_episodes, days_in_window, average_in_window]
+                    comparisons:
+                      type: array
+                      items:
+                        type: string
+                        enum: [gt, gte, lt, lte, eq, in]
+        operators:
+          type: array
+          items:
+            type: object
+            required: [code, fields, evidenceKeys]
+            properties:
+              code:
+                type: string
+                x-extensible-enum: [consecutive_episodes, days_in_window, average_in_window]
+              fields:
+                description: Condition fields the form shows besides signal, comparison and threshold
+                type: array
+                items:
+                  type: string
+                  enum: [count, mode, window, minData]
+              evidenceKeys:
+                description: Placeholders a message can use; c1., c2. prefixes when a rule has several conditions
+                type: array
+                items:
+                  type: string
+        unlessFields:
+          description: The codes of the published context questions
+          type: array
+          items:
+            type: string
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContextQuestion"
     TestResult:
       type: object
       properties:
         history:
           type: string
+        historyLabels:
+          description: The history's name in EN and FR.
+          $ref: "#/components/schemas/Text"
         ruleCode:
           type: string
         fires:
@@ -1989,6 +3708,132 @@ components:
         blockedByUnless:
           type: boolean
         evidence: {}
+    SyntheticHistoryRequest:
+      type: object
+      additionalProperties: false
+      required: [code, labels, recipe]
+      properties:
+        code:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{1,59}$"
+        labels:
+          $ref: "#/components/schemas/Text"
+        recipe:
+          $ref: "#/components/schemas/HistoryRecipe"
+        context:
+          description: Context question answers, by question code, that "unless" reads.
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/ContextAnswerValue"
+    SyntheticHistory:
+      type: object
+      required: [code, labels, recipe, context, seeded]
+      properties:
+        code:
+          type: string
+        labels:
+          $ref: "#/components/schemas/Text"
+        recipe:
+          $ref: "#/components/schemas/HistoryRecipe"
+        context:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/ContextAnswerValue"
+        seeded:
+          description: One of the launch histories.
+          type: boolean
+        createdByName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    HistoryRecipe:
+      description: >-
+        How a made-up history is built back from today (Tracking Service Spec, Testing before
+        publishing): one or more parts, each a pattern for one element.
+      type: object
+      additionalProperties: false
+      required: [parts]
+      properties:
+        parts:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/HistoryPart"
+    HistoryPart:
+      description: >-
+        constant: value on each of the last days. alternating: values in turn, today first.
+        sparse: value every few days. episodes: episodes of the given lengths, oldest first, each
+        starting with the start element, its first days logged as active, then after; the newest is
+        open and today is its currentDay.
+      type: object
+      additionalProperties: false
+      required: [pattern]
+      properties:
+        pattern:
+          type: string
+          enum: [constant, alternating, sparse, episodes]
+        element:
+          description: The day-state element logged (constant, alternating, sparse).
+          type: string
+        days:
+          description: How many days back from today (constant, alternating, sparse).
+          type: integer
+          minimum: 1
+          maximum: 366
+        value:
+          description: The value logged (constant, sparse).
+        values:
+          description: The values logged in turn (alternating).
+          type: array
+          minItems: 2
+          maxItems: 14
+          items: {}
+        every:
+          description: Logs one day in this many (sparse).
+          type: integer
+          minimum: 2
+          maximum: 30
+        start:
+          description: The event element that starts each episode (episodes).
+          type: string
+        activity:
+          description: The day-state element logged during and after each episode start (episodes).
+          type: string
+        lengths:
+          description: Lengths in days of the complete episodes, oldest first (episodes).
+          type: array
+          minItems: 1
+          maxItems: 24
+          items:
+            type: integer
+            minimum: 1
+            maximum: 180
+        currentDay:
+          description: Today's day in the open newest episode (episodes).
+          type: integer
+          minimum: 1
+          maximum: 180
+        active:
+          description: Values logged from each episode's first day, in order (episodes).
+          type: array
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/HistoryRun"
+        after:
+          $ref: "#/components/schemas/HistoryRun"
+    HistoryRun:
+      description: A value logged on this many days in a row.
+      type: object
+      additionalProperties: false
+      required: [value, days]
+      properties:
+        value: {}
+        days:
+          type: integer
+          minimum: 1
+          maximum: 60
     ShareGrant:
       type: object
       additionalProperties: false

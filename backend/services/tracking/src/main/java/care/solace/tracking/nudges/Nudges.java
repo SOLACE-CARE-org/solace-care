@@ -1,9 +1,9 @@
 package care.solace.tracking.nudges;
 
-import care.solace.coresettings.CoreSettings;
 import care.solace.events.EventEnvelope;
 import care.solace.events.Events;
 import care.solace.tracking.PersonalData;
+import care.solace.tracking.settings.TrackingSettings;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -40,26 +40,23 @@ public class Nudges implements PersonalData {
   /** Payload of tracking.nudge.requested v1. The kind only: Core holds the copy. */
   public record NudgeRequested(String kind) {}
 
-  private final CoreSettings core;
   private final JdbcClient db;
   private final ApplicationEventPublisher events;
   private final Clock clock;
   private final ZoneId defaultZone;
-  private final Duration window;
+  private final TrackingSettings settings;
 
   Nudges(
-      CoreSettings core,
       JdbcClient db,
       ApplicationEventPublisher events,
       Clock clock,
       @Value("${solace.tracking.nudges.default-zone:Africa/Douala}") ZoneId defaultZone,
-      @Value("${solace.tracking.nudges.reminder-window:PT2H}") Duration window) {
-    this.core = core;
+      TrackingSettings settings) {
     this.db = db;
     this.events = events;
     this.clock = clock;
     this.defaultZone = defaultZone;
-    this.window = window;
+    this.settings = settings;
   }
 
   /**
@@ -83,14 +80,13 @@ public class Nudges implements PersonalData {
                     new Due(
                         rs.getObject("user_id", UUID.class), rs.getObject("at", LocalTime.class)))
             .list();
+    Duration window = Duration.ofHours(settings.get(TrackingSettings.REMINDER_WINDOW_HOURS));
     int sent = 0;
     for (Due d : due) {
       ZoneId zone = zone(d.user());
       ZonedDateTime local = now.atZone(zone);
       ZonedDateTime at = local.toLocalDate().atTime(d.at()).atZone(zone);
-      if (local.isBefore(at)
-          || local.isAfter(
-              at.plus(core.duration("solace.tracking.nudges.reminder-window", window)))) {
+      if (local.isBefore(at) || local.isAfter(at.plus(window))) {
         continue;
       }
       if (loggedSince(d.user(), local.toLocalDate().atStartOfDay(zone).toInstant())) {
@@ -165,11 +161,10 @@ public class Nudges implements PersonalData {
     List<Instant> last =
         db.sql("SELECT sent_at FROM nudge WHERE user_id = :u ORDER BY local_day DESC LIMIT :n")
             .param("u", user)
-            .param("n", ignoredLimit())
+            .param("n", IGNORED_LIMIT)
             .query((rs, n) -> rs.getTimestamp("sent_at").toInstant())
             .list();
-    int limit = ignoredLimit();
-    return last.size() == limit && !loggedSince(user, last.get(limit - 1));
+    return last.size() == IGNORED_LIMIT && !loggedSince(user, last.get(IGNORED_LIMIT - 1));
   }
 
   private boolean loggedSince(UUID user, Instant since) {
@@ -212,10 +207,5 @@ public class Nudges implements PersonalData {
   public void erase(UUID userId) {
     db.sql("DELETE FROM nudge WHERE user_id = :u").param("u", userId).update();
     db.sql("DELETE FROM nudge_pause WHERE user_id = :u").param("u", userId).update();
-  }
-
-  /** Nudges stop after this many ignored days ([5]; D52, D61). */
-  private int ignoredLimit() {
-    return (int) core.number("solace.tracking.nudges.ignored-limit", IGNORED_LIMIT);
   }
 }

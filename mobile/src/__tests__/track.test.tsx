@@ -6,8 +6,10 @@ import { renderRouter } from 'expo-router/testing-library';
 import { queryClient } from '@/api/query-client';
 import Track from '@/app/(seeker)/track';
 import RecommendationScreen from '@/app/track/recommendation/[id]';
+import AboutYou from '@/app/track/about';
 import Catalogue from '@/app/track/catalogue';
 import LogToday from '@/app/track/log/[code]';
+import Trends from '@/app/track/trends/[code]';
 import { useAuth } from '@/auth/auth';
 import { initI18n } from '@/i18n';
 import { useSession } from '@/state/session';
@@ -69,6 +71,11 @@ const checkin = {
     { code: 'mood', version: '1', required: true, position: 0 },
     { code: 'note', version: '1', required: false, position: 1 },
   ],
+  presentation: {
+    title: { en: 'How was today?', fr: "Comment s'est passée la journée ?" },
+    saveLabel: { en: 'Save check-in', fr: 'Enregistrer le bilan' },
+    quickLog: 'mood',
+  },
   minAppVersion: '1.0.0',
   enrolled: true,
   reminderTime: '20:00',
@@ -79,6 +86,14 @@ const pcos = {
   accentColour: 'track-pink',
   name: { en: 'PCOS & cycle', fr: 'SOPK et cycle' },
   description: { en: 'Periods, flow, skin and hair', fr: 'Règles, flux, peau et pilosité' },
+  presentation: {
+    episode: {
+      model: 'menstrual_cycle',
+      dayLabel: { en: 'cycle day {{n}}', fr: 'jour {{n}} du cycle' },
+      historyTitle: { en: 'Your last cycles', fr: 'Vos derniers cycles' },
+    },
+    trends: ['menstrual_cycle.length_days', 'daily_value:acne_severity'],
+  },
   enrolled: false,
   reminderTime: undefined,
   reminderDefault: '20:00:00',
@@ -98,7 +113,7 @@ const invite = {
   evidence: {
     n: 3,
     threshold: 35,
-    cycles: [
+    episodes: [
       { start: '2026-07-01', value: 41 },
       { start: '2026-08-11', value: 39 },
       { start: '2026-09-19', value: 44 },
@@ -143,7 +158,6 @@ beforeEach(async () => {
       status: 200,
       body: { observations: [], deleted: [], cursor: 0, hasMore: false },
     },
-    'GET /v1/tracking/cycles': { status: 200, body: { cycles: [] } },
   };
   globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init);
@@ -284,6 +298,124 @@ describe('Logging today', () => {
   });
 });
 
+describe('A module shown as its presentation says (D61)', () => {
+  const marker = (code: string, help: string) => ({
+    ...mood,
+    code,
+    kind: 'EVENT',
+    valueType: 'DATE',
+    constraints: {},
+    inputView: 'event_marker',
+    signals: [],
+    labels: { en: { name: code, help }, fr: { name: code, help } },
+  });
+  const acne = {
+    ...mood,
+    code: 'acne_severity',
+    valueType: 'ENUM',
+    constraints: { values: ['none', 'mild'] },
+    inputView: 'choice_chips',
+    labels: {
+      en: { name: 'Skin', values: { none: 'Clear', mild: 'A few spots' } },
+      fr: { name: 'Peau', values: { none: 'Nette', mild: 'Quelques boutons' } },
+    },
+  };
+  const group = { code: 'period_dates', labels: { en: 'Period dates', fr: 'Dates des règles' } };
+  const tracked = {
+    ...pcos,
+    enrolled: true,
+    elements: [
+      { code: 'period_start', version: '1', required: true, position: 0, group },
+      { code: 'period_end', version: '1', required: true, position: 1, group },
+      { code: 'acne_severity', version: '1', required: false, position: 2 },
+    ],
+  };
+
+  beforeEach(() => {
+    answers['GET /v1/tracking/modules'] = { status: 200, body: [tracked] };
+    answers['GET /v1/tracking/elements'] = {
+      status: 200,
+      body: [
+        marker('period_start', 'My period started today'),
+        marker('period_end', 'My period ended today'),
+        acne,
+      ],
+    };
+    answers['GET /v1/tracking/episodes/menstrual_cycle'] = {
+      status: 200,
+      body: {
+        model: 'menstrual_cycle',
+        currentDay: 12,
+        episodes: [
+          { start: '2026-08-11', end: '2026-09-18', complete: true, metrics: { length_days: 39 } },
+          { start: '2026-09-19', complete: false, metrics: {} },
+        ],
+      },
+    };
+  });
+
+  it('groups the period dates and shows the cycle day', async () => {
+    const screen = await renderRouter(
+      { _layout: Layout, index: Track, 'track/log/[code]': LogToday },
+      { initialUrl: '/track/log/pcos' },
+    );
+    expect(await screen.findByText('Log today')).toBeTruthy();
+    expect(await screen.findByText(/· cycle day 12$/)).toBeTruthy();
+    expect(screen.getByText('Period dates')).toBeTruthy();
+    expect(screen.getByText('My period started today')).toBeTruthy();
+    expect(screen.getByText('My period ended today')).toBeTruthy();
+    expect(screen.getByRole('button', { name: "Save today's log" })).toBeTruthy();
+  });
+
+  it('starts a stepper where its view props say, without saving it', async () => {
+    const nap = {
+      ...mood,
+      code: 'nap_minutes',
+      valueType: 'MINUTES',
+      constraints: { min: 0, max: 240, step: 15 },
+      inputView: 'duration_stepper',
+      viewProps: { start: 30 },
+      labels: { en: { name: 'Nap' }, fr: { name: 'Sieste' } },
+    };
+    answers['GET /v1/tracking/modules'] = {
+      status: 200,
+      body: [
+        {
+          ...tracked,
+          elements: [
+            ...tracked.elements,
+            { code: 'nap_minutes', version: '1', required: false, position: 3 },
+          ],
+        },
+      ],
+    };
+    (answers['GET /v1/tracking/elements']!.body as unknown[]).push(nap);
+    const screen = await renderRouter(
+      { _layout: Layout, index: Track, 'track/log/[code]': LogToday },
+      { initialUrl: '/track/log/pcos' },
+    );
+    expect(await screen.findByText('Nap')).toBeTruthy();
+    expect(screen.getByText('0 h 30')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'More, Nap' }));
+    expect(await screen.findByText('0 h 45')).toBeTruthy();
+  });
+
+  it('puts the cycle day on the module card', async () => {
+    const screen = await renderRouter({ _layout: Layout, index: Track }, { initialUrl: '/' });
+    expect(await screen.findByText('Cycle day 12 · not logged today')).toBeTruthy();
+  });
+
+  it('charts on Trends what the presentation lists, in order', async () => {
+    const screen = await renderRouter(
+      { _layout: Layout, 'track/trends/[code]': Trends },
+      { initialUrl: '/track/trends/pcos' },
+    );
+    expect(await screen.findByText('Your last cycles')).toBeTruthy();
+    expect(screen.getByText('39 days')).toBeTruthy();
+    expect(screen.getByText('Skin')).toBeTruthy();
+  });
+});
+
 describe('Adding a module', () => {
   it('asks the enrolment question, then adds the module with its answer', async () => {
     answers['POST /v1/tracking/modules/pcos/enrolment'] = { status: 204 };
@@ -301,6 +433,71 @@ describe('Adding a module', () => {
       expect(calls.find((c) => c.path === '/v1/tracking/modules/pcos/enrolment')?.body).toBe(
         JSON.stringify({ answer: 'no', reminderTime: '20:00' }),
       ),
+    );
+  });
+});
+
+const trying = {
+  code: 'trying_to_conceive',
+  version: 1,
+  type: 'YES_NO',
+  scope: 'PROFILE',
+  labels: {
+    en: { question: 'Are you trying to conceive?' },
+    fr: { question: "Essayez-vous d'avoir un enfant ?" },
+  },
+  options: [],
+};
+
+describe('Context questions', () => {
+  it('asks the module questions on enrolment, and each can be skipped', async () => {
+    answers['GET /v1/tracking/modules'] = {
+      status: 200,
+      body: [checkin, { ...pcos, enrolmentQuestion: undefined, questions: ['trying_to_conceive'] }],
+    };
+    answers['GET /v1/tracking/context-questions'] = { status: 200, body: [trying] };
+    answers['POST /v1/tracking/modules/pcos/enrolment'] = { status: 204 };
+    const screen = await renderRouter(
+      { _layout: Layout, 'track/catalogue': Catalogue },
+      { initialUrl: '/track/catalogue' },
+    );
+    expect(await screen.findByText('PCOS & cycle')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add PCOS & cycle' }));
+    expect(await screen.findByText('Are you trying to conceive?')).toBeTruthy();
+    expect(screen.getByText('Not answered')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Yes'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add PCOS & cycle' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === '/v1/tracking/modules/pcos/enrolment')?.body).toBe(
+        JSON.stringify({ answers: { trying_to_conceive: true }, reminderTime: '20:00' }),
+      ),
+    );
+  });
+
+  it('lets the person answer, change or clear the profile questions', async () => {
+    answers['GET /v1/tracking/context-questions'] = { status: 200, body: [trying] };
+    answers['GET /v1/tracking/context-answers'] = {
+      status: 200,
+      body: { trying_to_conceive: true },
+    };
+    answers['PUT /v1/tracking/context-answers/trying_to_conceive'] = { status: 204 };
+    answers['DELETE /v1/tracking/context-answers/trying_to_conceive'] = { status: 204 };
+    const screen = await renderRouter(
+      { _layout: Layout, 'track/about': AboutYou },
+      { initialUrl: '/track/about' },
+    );
+    expect(await screen.findByText('Are you trying to conceive?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('No'));
+    await waitFor(() =>
+      expect(
+        calls.find((c) => c.method === 'PUT' && c.path.endsWith('/trying_to_conceive'))?.body,
+      ).toBe(JSON.stringify({ value: false })),
+    );
+    await fireEvent.press(screen.getByText('Clear answer'));
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/trying_to_conceive')),
+      ).toBe(true),
     );
   });
 });

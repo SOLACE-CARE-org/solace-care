@@ -1,16 +1,15 @@
 package care.solace.tracking.nudges;
 
-import care.solace.coresettings.CoreSettings;
 import care.solace.events.EventEnvelope;
 import care.solace.events.IdempotentConsumer;
-import care.solace.jobs.Job;
 import care.solace.tracking.rules.PatternCheck;
+import care.solace.tracking.settings.TrackingSettings;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /** What makes a nudge go out, or stop. */
@@ -19,30 +18,21 @@ class NudgeTriggers {
 
   static final String RISK_CONSUMER = "tracking.risk-flagged";
 
-  private final CoreSettings core;
   private final Nudges nudges;
   private final IdempotentConsumer once;
   private final Clock clock;
-  private final Duration riskPause;
+  private final TrackingSettings settings;
 
-  NudgeTriggers(
-      CoreSettings core,
-      Nudges nudges,
-      IdempotentConsumer once,
-      Clock clock,
-      @Value("${solace.tracking.nudges.risk-pause:P14D}") Duration riskPause) {
-    this.core = core;
+  NudgeTriggers(Nudges nudges, IdempotentConsumer once, Clock clock, TrackingSettings settings) {
     this.nudges = nudges;
     this.once = once;
     this.clock = clock;
-    this.riskPause = riskPause;
+    this.settings = settings;
   }
 
-  @Job(
-      name = "tracking.nudges.reminders",
-      description = "Sends daily tracking reminders and invite pushes",
-      every = "${solace.tracking.nudges.every:PT1M}",
-      initialDelay = "${solace.tracking.nudges.every:PT1M}")
+  @Scheduled(
+      fixedDelayString = "${solace.tracking.nudges.every:PT1M}",
+      initialDelayString = "${solace.tracking.nudges.every:PT1M}")
   void reminders() {
     nudges.sendDueReminders();
   }
@@ -73,6 +63,6 @@ class NudgeTriggers {
                 UUID.fromString(event.subjectId()),
                 clock
                     .instant()
-                    .plus(core.duration("solace.tracking.nudges.risk-pause", riskPause))));
+                    .plus(Duration.ofDays(settings.get(TrackingSettings.RISK_PAUSE_DAYS)))));
   }
 }

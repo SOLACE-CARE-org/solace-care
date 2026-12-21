@@ -14,6 +14,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { orThrow } from '../api/core-api';
 import { TrackingApi, type TrackingSchemas } from '../api/tracking-api';
+import { HistoryForm } from './history-form';
 import type { Specialty } from './module-builder.page';
 
 type Version = TrackingSchemas['ModuleVersion'];
@@ -21,17 +22,23 @@ type Element = TrackingSchemas['Element'];
 type Rule = TrackingSchemas['Rule'];
 type Condition = TrackingSchemas['Condition'];
 type TestResult = TrackingSchemas['TestResult'];
+type Vocabulary = TrackingSchemas['RuleVocabulary'];
+type VocabularySignal = Vocabulary['signals'][number];
+type ContextQuestion = TrackingSchemas['ContextQuestion'];
+type UnlessEntry = NonNullable<Rule['unless']>[number];
 
-const CYCLE_SIGNALS = ['cycle_length_days', 'period_days', 'very_heavy_days'] as const;
-const NUMBER_COMPARISONS = ['gt', 'gte', 'lt', 'lte', 'eq'] as const;
-const ENUM_COMPARISONS = ['eq', 'in'] as const;
 const MODES = ['at_least', 'at_most'] as const;
+type Field = 'count' | 'mode' | 'window' | 'minData';
 
-/** A signal choice: a daily element value, or a cycle signal. */
+/**
+ * A signal choice from the version's rule vocabulary (D61): a daily element value, or a cycle
+ * signal. The vocabulary also says which operators and comparisons each one allows.
+ */
 interface SignalChoice {
   key: string;
   signal: Condition['signal'];
   element?: string;
+  kind: VocabularySignal['kind'];
   label: string;
 }
 
@@ -67,7 +74,7 @@ function blankCondition(): Condition {
  */
 @Component({
   selector: 'sl-rules-step',
-  imports: [TranslocoPipe, FormsModule],
+  imports: [TranslocoPipe, FormsModule, HistoryForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sl-tabs" role="tablist">
@@ -214,7 +221,7 @@ function blankCondition(): Condition {
                   />
                 </label>
               }
-              @if (c.operator === 'days_in_window') {
+              @if (hasField(c, 'mode')) {
                 <label class="sl-field">
                   <span>{{ 'admin.modules.rules.mode' | transloco }}</span>
                   <select
@@ -231,7 +238,7 @@ function blankCondition(): Condition {
                   </select>
                 </label>
               }
-              @if (c.operator !== 'average_in_window') {
+              @if (hasField(c, 'count')) {
                 <label class="sl-field small">
                   <span>{{ 'admin.modules.rules.count' | transloco }}</span>
                   <input
@@ -244,7 +251,7 @@ function blankCondition(): Condition {
                   />
                 </label>
               }
-              @if (c.operator !== 'consecutive_cycles') {
+              @if (hasField(c, 'window')) {
                 <label class="sl-field small">
                   <span>{{ 'admin.modules.rules.window' | transloco }}</span>
                   <input
@@ -380,6 +387,62 @@ function blankCondition(): Condition {
             ></textarea>
           </label>
           <p class="sl-meta">{{ 'admin.modules.rules.placeholders' | transloco }}</p>
+
+          <fieldset class="unless">
+            <legend class="sub">{{ 'admin.modules.rules.unlessTitle' | transloco }}</legend>
+            @for (u of r.unless ?? []; track $index; let i = $index) {
+              <div class="row">
+                @if (u.question) {
+                  <label class="sl-field">
+                    <span>{{ 'admin.modules.rules.unlessQuestion' | transloco }}</span>
+                    <select
+                      class="sl-select"
+                      [disabled]="!editable()"
+                      [ngModel]="u.question"
+                      (ngModelChange)="setUnlessQuestion(i, $event)"
+                    >
+                      @for (q of unlessQuestions(); track q.code) {
+                        <option [value]="q.code">{{ questionText(q) }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="sl-field">
+                    <span>{{ 'admin.modules.rules.unlessAnswer' | transloco }}</span>
+                    <select
+                      class="sl-select"
+                      [disabled]="!editable()"
+                      [ngModel]="unlessAnswer(u)"
+                      (ngModelChange)="setUnlessAnswer(i, $event)"
+                    >
+                      @for (a of answersFor(u.question); track a.code) {
+                        <option [value]="a.code">{{ a.label }}</option>
+                      }
+                    </select>
+                  </label>
+                } @else {
+                  <p class="sl-meta">
+                    {{ 'admin.modules.rules.unlessOld' | transloco: { field: u.field } }}
+                  </p>
+                }
+                @if (editable()) {
+                  <button
+                    type="button"
+                    class="sl-button sl-button--quiet"
+                    (click)="removeUnless(i)"
+                  >
+                    {{ 'admin.modules.rules.removeUnless' | transloco: { n: i + 1 } }}
+                  </button>
+                }
+              </div>
+            } @empty {
+              <p class="sl-meta">{{ 'admin.modules.rules.unlessNone' | transloco }}</p>
+            }
+            @if (editable() && unlessQuestions().length) {
+              <button type="button" class="sl-button" (click)="addUnless()">
+                {{ 'admin.modules.rules.addUnless' | transloco }}
+              </button>
+            }
+          </fieldset>
           <p class="sl-meta">
             {{ 'admin.modules.rules.blockedNote' | transloco: { unless: unlessText(r) } }}
           </p>
@@ -428,7 +491,7 @@ function blankCondition(): Condition {
                 <ul class="results">
                   @for (t of results; track t.history) {
                     <li>
-                      <span>{{ 'admin.modules.rules.history.' + t.history | transloco }}</span>
+                      <span>{{ historyName(t) }}</span>
                       <span class="sl-pill" [class.sl-pill--brand]="t.fires">
                         {{
                           (t.blockedByUnless
@@ -443,6 +506,24 @@ function blankCondition(): Condition {
                   }
                 </ul>
               }
+            }
+          }
+          @if (mayAddHistory()) {
+            @if (addingHistory()) {
+              <sl-history-form
+                [library]="library()"
+                [questions]="unlessQuestions()"
+                (added)="historyAdded()"
+                (cancelled)="addingHistory.set(false)"
+              />
+            } @else {
+              <button
+                type="button"
+                class="sl-button sl-button--quiet"
+                (click)="addingHistory.set(true)"
+              >
+                {{ 'admin.modules.history.open' | transloco }}
+              </button>
             }
           }
         </aside>
@@ -514,6 +595,11 @@ function blankCondition(): Condition {
     .small {
       max-width: 9rem;
     }
+    .unless {
+      border: 0;
+      padding: 0;
+      margin: var(--space-16) 0;
+    }
     .check {
       display: inline-flex;
       align-items: center;
@@ -569,6 +655,8 @@ export class RulesStep {
   readonly library = input<Element[]>([]);
   readonly specialties = input<Specialty[]>([]);
   readonly editable = input(false);
+  /** Drafters and Clinical reviewers add test histories next to the rules (D61). */
+  readonly mayAddHistory = input(false);
   readonly changed = output<void>();
   readonly submitted = output<Version>();
   readonly back = output<void>();
@@ -578,8 +666,10 @@ export class RulesStep {
   readonly selectedId = signal<string | null>(null);
   readonly draft = signal<Rule | null>(null);
   readonly results = signal<TestResult[]>([]);
+  readonly vocabulary = signal<Vocabulary | null>(null);
   readonly busy = signal(false);
   readonly testing = signal(false);
+  readonly addingHistory = signal(false);
   readonly failed = signal(false);
   readonly ruleError = signal<string | null>(null);
   private readonly lang = signal(this.transloco.getActiveLang());
@@ -588,35 +678,24 @@ export class RulesStep {
   readonly selected = computed(() => this.rules().find((r) => r.id === this.selectedId()));
   readonly problems = computed(() => this.version().problems ?? []);
 
-  /** The bound elements, with what each offers rules. */
-  private readonly bound = computed(() => {
-    const codes = new Set((this.version().elements ?? []).map((b) => b.code));
-    return this.library().filter((e) => codes.has(e.code));
-  });
-
+  /** The signals Tracking offers this version's rules, labelled in the admin's language. */
   readonly signalChoices = computed<SignalChoice[]>(() => {
-    const choices: SignalChoice[] = [];
-    for (const e of this.bound()) {
-      // Cycle elements can be read day by day too, as pcos.no_period does (D54).
-      if (e.signals.includes('daily_value') || CYCLE_SIGNALS.some((s) => e.signals.includes(s))) {
-        choices.push({
-          key: `daily_value:${e.code}`,
-          signal: 'daily_value',
-          element: e.code,
-          label: this.transloco.translate('admin.modules.rules.daily', { name: this.nameOf(e) }),
-        });
-      }
-    }
-    for (const s of CYCLE_SIGNALS) {
-      if (this.bound().some((e) => e.signals.includes(s))) {
-        choices.push({
-          key: s,
-          signal: s,
-          label: this.transloco.translate(`admin.modules.rules.signals.${s}`),
-        });
-      }
-    }
-    return choices;
+    this.lang();
+    return (this.vocabulary()?.signals ?? []).map((s) => {
+      const e = s.element ? this.library().find((x) => x.code === s.element) : undefined;
+      return {
+        key: s.key,
+        signal: s.signal,
+        element: s.element ?? undefined,
+        kind: s.kind,
+        label:
+          s.kind === 'DAILY'
+            ? this.transloco.translate('admin.modules.rules.daily', {
+                name: e ? this.nameOf(e) : s.element,
+              })
+            : ((this.lang() === 'fr' ? s.labels?.fr : s.labels?.en) ?? s.signal),
+      };
+    });
   });
 
   readonly specialtyChoices = computed(() => {
@@ -633,6 +712,12 @@ export class RulesStep {
 
   constructor() {
     this.transloco.langChanges$.subscribe((lang) => this.lang.set(lang));
+    // The vocabulary follows the version's bound elements, so it is read again with the version.
+    effect(() => {
+      const id = this.version().id;
+      void this.version().elements;
+      if (id) untracked(() => void this.loadVocabulary(id));
+    });
     effect(() => {
       const rules = this.rules();
       untracked(() => {
@@ -717,16 +802,57 @@ export class RulesStep {
     return c.signal === 'daily_value' ? `daily_value:${c.element}` : c.signal;
   }
 
+  private vocabularyFor(c: Condition): VocabularySignal | undefined {
+    const key = this.signalKey(c);
+    return this.vocabulary()?.signals.find((s) => s.key === key);
+  }
+
   operatorsFor(c: Condition): Condition['operator'][] {
-    return c.signal === 'daily_value'
-      ? ['days_in_window', 'average_in_window']
-      : ['consecutive_cycles'];
+    const ops = this.vocabularyFor(c)?.operators.map((o) => o.code) ?? [];
+    // A saved rule whose operator is no longer offered still shows it, so it can be changed.
+    return ops.includes(c.operator) || !c.operator ? ops : [...ops, c.operator];
   }
 
   comparisonsFor(c: Condition): readonly Condition['comparison'][] {
-    return this.valuesOf(c) && c.operator === 'days_in_window'
-      ? ENUM_COMPARISONS
-      : NUMBER_COMPARISONS;
+    const op = this.vocabularyFor(c)?.operators.find((o) => o.code === c.operator);
+    return op?.comparisons ?? [c.comparison];
+  }
+
+  hasField(c: Condition, field: Field): boolean {
+    const op = this.vocabulary()?.operators.find((o) => o.code === c.operator);
+    return op ? (op.fields as string[]).includes(field) : false;
+  }
+
+  async loadVocabulary(versionId: string) {
+    try {
+      this.vocabulary.set(
+        orThrow(
+          await this.api.client.GET('/admin/v1/tracking/versions/{versionId}/rule-vocabulary', {
+            params: { path: { versionId } },
+          }),
+        ),
+      );
+      this.adoptVocabulary();
+    } catch {
+      this.failed.set(true);
+    }
+  }
+
+  /** A new rule drafted before the vocabulary arrived starts on its first signal. */
+  private adoptVocabulary() {
+    const first = this.signalChoices()[0];
+    if (this.selectedId() !== 'new' || !first) return;
+    const known = new Set(this.signalChoices().map((s) => s.key));
+    this.draft.update((r) =>
+      r
+        ? {
+            ...r,
+            conditions: r.conditions.map((c) =>
+              known.has(this.signalKey(c)) ? c : { ...c, ...this.forSignal(first) },
+            ),
+          }
+        : r,
+    );
   }
 
   /** The labelled values of an ENUM element, for a daily condition on it; else null. */
@@ -747,17 +873,105 @@ export class RulesStep {
   }
 
   unlessText(r: Rule): string {
-    const fields = (r.unless ?? []).map((u) => u.field).filter(Boolean);
-    return fields.length
-      ? fields.join(', ')
+    const parts = (r.unless ?? []).map((u) => {
+      if (!u.question) return u.field ?? '';
+      const q = this.unlessQuestions().find((x) => x.code === u.question);
+      const answer = this.answersFor(u.question).find((a) => a.code === this.unlessAnswer(u));
+      return `${q ? this.questionText(q) : u.question} ${answer?.label ?? ''}`.trim();
+    });
+    return parts.filter(Boolean).length
+      ? parts.filter(Boolean).join(', ')
       : this.transloco.translate('admin.modules.rules.unlessNone');
+  }
+
+  /** The published context questions "unless" may read, from the vocabulary (D61). */
+  readonly unlessQuestions = computed<ContextQuestion[]>(() => this.vocabulary()?.questions ?? []);
+
+  questionText(q: ContextQuestion): string {
+    return (this.lang() === 'fr' ? q.labels?.['fr'] : q.labels?.['en'])?.question ?? q.code;
+  }
+
+  /** The answers a question can have, as select values: "true"/"false" or option codes. */
+  answersFor(code: string | undefined): { code: string; label: string }[] {
+    const q = this.unlessQuestions().find((x) => x.code === code);
+    if (!q) return [];
+    if (q.type === 'YES_NO') {
+      return [
+        { code: 'true', label: this.transloco.translate('admin.modules.rules.yes') },
+        { code: 'false', label: this.transloco.translate('admin.modules.rules.no') },
+      ];
+    }
+    return q.options.map((o) => ({
+      code: o.code,
+      label: (this.lang() === 'fr' ? o.labels.fr : o.labels.en) || o.code,
+    }));
+  }
+
+  unlessAnswer(u: UnlessEntry): string {
+    if (u.includes !== undefined) return u.includes;
+    return u.equals === undefined || u.equals === null ? '' : String(u.equals);
+  }
+
+  private unlessEntry(code: string, answer: string | undefined): UnlessEntry {
+    const q = this.unlessQuestions().find((x) => x.code === code);
+    const value = answer ?? this.answersFor(code)[0]?.code ?? '';
+    if (q?.type === 'YES_NO') return { question: code, equals: value === 'true' };
+    if (q?.type === 'MANY_CHOICES') return { question: code, includes: value };
+    return { question: code, equals: value };
+  }
+
+  addUnless() {
+    const first = this.unlessQuestions()[0];
+    if (!first) return;
+    const r = this.draft();
+    if (!r) return;
+    this.patch({ unless: [...(r.unless ?? []), this.unlessEntry(first.code, undefined)] });
+  }
+
+  removeUnless(i: number) {
+    const r = this.draft();
+    if (!r) return;
+    this.patch({ unless: (r.unless ?? []).filter((_, j) => j !== i) });
+  }
+
+  setUnlessQuestion(i: number, code: string) {
+    const r = this.draft();
+    if (!r) return;
+    this.patch({
+      unless: (r.unless ?? []).map((u, j) => (j === i ? this.unlessEntry(code, undefined) : u)),
+    });
+  }
+
+  setUnlessAnswer(i: number, answer: string) {
+    const r = this.draft();
+    if (!r) return;
+    this.patch({
+      unless: (r.unless ?? []).map((u, j) =>
+        j === i && u.question ? this.unlessEntry(u.question, answer) : u,
+      ),
+    });
   }
 
   problemText(p: string): string {
     if (p.startsWith('rule:')) {
       return this.transloco.translate('admin.modules.problems.rule', { code: p.slice(5) });
     }
+    if (p.startsWith('tests:')) {
+      return this.transloco.translate('admin.modules.problems.tests', { code: p.slice(6) });
+    }
     return this.transloco.translate(`admin.modules.problems.${p}`);
+  }
+
+  /** A history's name in the admin's language, from Tracking (D61). */
+  historyName(t: TestResult): string {
+    return (this.lang() === 'fr' ? t.historyLabels?.fr : t.historyLabels?.en) || t.history || '';
+  }
+
+  /** A new history counts at once: the test run and the submit check both see it. */
+  historyAdded() {
+    this.addingHistory.set(false);
+    this.changed.emit();
+    void this.runTests();
   }
 
   resultsFor(code: string): TestResult[] {
@@ -869,7 +1083,7 @@ export class RulesStep {
   }
 
   private forSignal(choice: SignalChoice): Partial<Condition> {
-    if (choice.signal === 'daily_value') {
+    if (choice.kind === 'DAILY') {
       const c: Partial<Condition> = {
         signal: 'daily_value',
         element: choice.element,
@@ -884,13 +1098,15 @@ export class RulesStep {
       c.threshold = values ? values.at(-1)?.code : 1;
       return c;
     }
+    // An episode signal: the first operator the vocabulary offers for it, over the last episodes.
+    const offered = this.vocabulary()?.signals.find((s) => s.key === choice.key)?.operators[0];
     return {
       signal: choice.signal,
       element: undefined,
-      operator: 'consecutive_cycles',
-      comparison: 'gt',
-      threshold: 35,
-      count: 3,
+      operator: offered?.code ?? 'consecutive_episodes',
+      comparison: offered?.comparisons.includes('gt') ? 'gt' : offered?.comparisons[0],
+      threshold: 1,
+      count: 2,
       mode: undefined,
       window: undefined,
       minData: undefined,

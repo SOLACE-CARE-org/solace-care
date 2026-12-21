@@ -24,9 +24,16 @@ import { CrisisQueuePage } from './crisis/crisis-queue.page';
 import { environment } from '../environments/environment';
 import { HealthCheckVersionPage } from './health-check/health-check-version.page';
 import { HealthCheckPage } from './health-check/health-check.page';
+import { ContextQuestionEditorPage } from './modules/context-question-editor.page';
+import { ContextQuestionsPage } from './modules/context-questions.page';
+import { ElementEditorPage } from './modules/element-editor.page';
+import { ElementsPage } from './modules/elements.page';
+import { EpisodeModelEditorPage } from './modules/episode-model-editor.page';
+import { EpisodeModelsPage } from './modules/episode-models.page';
 import { ModuleBuilderPage } from './modules/module-builder.page';
 import { ModuleReviewPage } from './modules/module-review.page';
 import { ModulesPage } from './modules/modules.page';
+import { WordingPage } from './modules/wording.page';
 import { Shell } from './layout/shell';
 import { ALL_ENTRIES } from './nav/nav';
 import { NoAccess } from './pages/no-access';
@@ -156,6 +163,45 @@ export const routes: Routes = [
       // The module builder ships behind its Phase 2 flag, like its sidebar entry.
       ...(environment.flags.trackingModules
         ? [
+            // Admin-defined elements (D61), opened from the modules list.
+            // The word list and Tracking settings (D61), opened from the modules list.
+            {
+              path: 'modules/wording',
+              component: WordingPage,
+              canActivate: [areaGuard('trackingModules')],
+            },
+            {
+              path: 'modules/elements',
+              component: ElementsPage,
+              canActivate: [areaGuard('trackingModules')],
+            },
+            {
+              path: 'modules/elements/:id',
+              component: ElementEditorPage,
+              canActivate: [areaGuard('trackingModules')],
+            },
+            // Admin-defined episode models (D61), opened from the modules list.
+            {
+              path: 'modules/episode-models',
+              component: EpisodeModelsPage,
+              canActivate: [areaGuard('trackingModules')],
+            },
+            {
+              path: 'modules/episode-models/:id',
+              component: EpisodeModelEditorPage,
+              canActivate: [areaGuard('trackingModules')],
+            },
+            // Admin-defined context questions (D61), opened from the modules list.
+            {
+              path: 'modules/context-questions',
+              component: ContextQuestionsPage,
+              canActivate: [areaGuard('trackingModules')],
+            },
+            {
+              path: 'modules/context-questions/:id',
+              component: ContextQuestionEditorPage,
+              canActivate: [areaGuard('trackingModules')],
+            },
             {
               path: 'modules/versions/:id',
               component: ModuleBuilderPage,

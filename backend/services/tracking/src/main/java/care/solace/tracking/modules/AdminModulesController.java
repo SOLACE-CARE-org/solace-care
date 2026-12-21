@@ -1,14 +1,18 @@
 package care.solace.tracking.modules;
 
 import care.solace.audit.AuditLog;
-import care.solace.coresettings.CoreSettings;
 import care.solace.errors.CommonError;
 import care.solace.errors.SolaceException;
+import care.solace.tracking.context.ContextQuestion;
+import care.solace.tracking.context.ContextQuestions;
+import care.solace.tracking.context.QuestionView;
 import care.solace.tracking.elements.ElementController;
 import care.solace.tracking.elements.ElementLibrary;
-import care.solace.tracking.rules.RuleEngine;
+import care.solace.tracking.episodes.EpisodeModels;
+import care.solace.tracking.rules.HistoryLibrary;
 import care.solace.tracking.rules.RuleRules;
 import care.solace.tracking.rules.SyntheticHistories;
+import care.solace.tracking.rules.TestRuns;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.Valid;
@@ -21,13 +25,11 @@ import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -52,40 +54,46 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 class AdminModulesController {
 
-  private final CoreSettings core;
   private final StaffGate gate;
   private final Modules modules;
   private final ModuleStore store;
   private final ElementLibrary library;
   private final ImageAssets images;
   private final AuditLog audit;
-  private final int gapDays;
+  private final EpisodeModels models;
+  private final ContextQuestions questions;
+  private final HistoryLibrary histories;
+  private final TestRuns testRuns;
   private final Clock clock;
 
   AdminModulesController(
-      CoreSettings core,
       StaffGate gate,
       Modules modules,
       ModuleStore store,
       ElementLibrary library,
       ImageAssets images,
       AuditLog audit,
-      @Value("${solace.tracking.cycle.new-period-gap-days:10}") int gapDays,
+      EpisodeModels models,
+      ContextQuestions questions,
+      HistoryLibrary histories,
+      TestRuns testRuns,
       Clock clock) {
-    this.core = core;
     this.gate = gate;
     this.modules = modules;
     this.store = store;
     this.library = library;
     this.images = images;
     this.audit = audit;
-    this.gapDays = gapDays;
+    this.models = models;
+    this.questions = questions;
+    this.histories = histories;
+    this.testRuns = testRuns;
     this.clock = clock;
   }
 
   // --- Views ------------------------------------------------------------------------------------
 
-  record Text(String en, String fr) {}
+  public record Text(String en, String fr) {}
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
   record VersionSummary(
@@ -107,7 +115,25 @@ class AdminModulesController {
       List<VersionSummary> versions,
       Integer enrolled) {}
 
-  record BindingView(String code, String version, boolean required, int position) {}
+  /** Elements shown together under one EN/FR label on the logging screen (D61). */
+  public record Group(
+      @NotBlank @Pattern(regexp = "^[a-z][a-z0-9_]*$") @Size(max = 40) String code,
+      @NotNull Text labels) {
+
+    static Group of(ModuleStore.Binding b) {
+      if (b.groupCode() == null) {
+        return null;
+      }
+      var l = b.groupLabel();
+      return new Group(
+          b.groupCode(),
+          new Text(
+              l == null ? "" : l.path("en").asText(""), l == null ? "" : l.path("fr").asText("")));
+    }
+  }
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  record BindingView(String code, String version, boolean required, int position, Group group) {}
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
   record RuleView(
@@ -141,6 +167,8 @@ class AdminModulesController {
       UUID imageId,
       Integer minAge,
       JsonNode enrolmentQuestion,
+      List<String> questions,
+      JsonNode presentation,
       LocalTime reminderDefault,
       List<BindingView> elements,
       List<RuleView> rules,
@@ -171,7 +199,8 @@ class AdminModulesController {
       LocalTime reminderDefault,
       String accentColour) {}
 
-  record BindingRequest(@NotBlank String code, @NotBlank String version, boolean required) {}
+  record BindingRequest(
+      @NotBlank String code, @NotBlank String version, boolean required, @Valid Group group) {}
 
   record RuleRequest(
       @NotBlank @Pattern(regexp = "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$") String code,
@@ -188,14 +217,72 @@ class AdminModulesController {
   record ReviewRequest(@NotNull Boolean approve, @Size(max = 4000) String comments) {}
 
   record TestResult(
-      String history, String ruleCode, boolean fires, boolean blockedByUnless, JsonNode evidence) {}
+      String history,
+      JsonNode historyLabels,
+      String ruleCode,
+      boolean fires,
+      boolean blockedByUnless,
+      JsonNode evidence) {}
+
+  /** A made-up history: its recipe and the answers "unless" reads (D61). */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  record HistoryView(
+      String code,
+      JsonNode labels,
+      JsonNode recipe,
+      JsonNode context,
+      boolean seeded,
+      String createdByName,
+      Instant createdAt) {
+    static HistoryView of(HistoryLibrary.Stored h) {
+      return new HistoryView(
+          h.code(),
+          h.labels(),
+          h.recipe(),
+          h.context(),
+          h.seeded(),
+          h.createdByName(),
+          h.createdAt());
+    }
+  }
+
+  record HistoryRequest(
+      @NotBlank @Pattern(regexp = "^[a-z][a-z0-9_]{1,59}$") String code,
+      @NotNull @Valid Text labels,
+      @NotNull JsonNode recipe,
+      JsonNode context) {}
+
+  /** One way of reading a signal, and the comparisons it allows there. */
+  record SignalOperator(String code, List<String> comparisons) {}
+
+  /** A signal this version's rules may read (D61). */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  record VocabularySignal(
+      String key,
+      String signal,
+      String element,
+      String kind,
+      String valueType,
+      List<String> values,
+      JsonNode labels,
+      List<SignalOperator> operators) {}
+
+  /** An operator, the condition fields the builder shows for it and its message placeholders. */
+  record VocabularyOperator(String code, List<String> fields, List<String> evidenceKeys) {}
+
+  /** Everything the rule form may offer for one version, from the lists the validator uses. */
+  record RuleVocabulary(
+      List<VocabularySignal> signals,
+      List<VocabularyOperator> operators,
+      List<String> unlessFields,
+      List<QuestionView> questions) {}
 
   // --- Library and modules ----------------------------------------------------------------------
 
   @GetMapping("/admin/v1/tracking/elements")
   List<ElementController.ElementView> elements(@AuthenticationPrincipal Jwt token) {
     gate.require(token, false);
-    return library.all().stream().map(ElementController::view).toList();
+    return library.published().stream().map(ElementController::view).toList();
   }
 
   @GetMapping("/admin/v1/tracking/modules")
@@ -284,7 +371,8 @@ class AdminModulesController {
             r.enrolmentQuestion() == null || r.enrolmentQuestion().isNull()
                 ? null
                 : r.enrolmentQuestion(),
-            r.reminderDefault()),
+            r.reminderDefault(),
+            null),
         r.accentColour(),
         staff);
     audit.adminAction("tracking.version.details", "module-version", versionId.toString(), Map.of());
@@ -304,7 +392,14 @@ class AdminModulesController {
           library
               .find(b.code(), b.version())
               .orElseThrow(() -> new SolaceException(CommonError.REQUEST_INVALID));
-      bindings.add(new ModuleStore.Binding(e.id(), b.required(), i + 1));
+      var g = b.group();
+      bindings.add(
+          new ModuleStore.Binding(
+              e.id(),
+              b.required(),
+              i + 1,
+              g == null ? null : g.code(),
+              g == null ? null : ModuleStore.JSON.valueToTree(g.labels())));
     }
     modules.saveBindings(versionId, bindings, staff);
     audit.adminAction(
@@ -349,6 +444,42 @@ class AdminModulesController {
     return view(found(existing.moduleVersionId()), staff);
   }
 
+  /** The published context questions a module may ask and a rule's "unless" may read (D61). */
+  @GetMapping("/admin/v1/tracking/context-questions")
+  List<QuestionView> contextQuestions(@AuthenticationPrincipal Jwt token) {
+    gate.require(token, false);
+    return questions.all().stream().map(QuestionView::of).toList();
+  }
+
+  /** How the app shows the module (D61); an empty body clears it. */
+  @PutMapping("/admin/v1/tracking/versions/{versionId}/presentation")
+  VersionView presentation(
+      @AuthenticationPrincipal Jwt token,
+      @PathVariable UUID versionId,
+      @RequestBody JsonNode presentation) {
+    var staff = gate.require(token, true);
+    modules.savePresentation(versionId, presentation, staff);
+    audit.adminAction(
+        "tracking.version.presentation", "module-version", versionId.toString(), Map.of());
+    return view(found(versionId), staff);
+  }
+
+  /** The context questions asked on enrolment, in order; at most three (D61). */
+  @PutMapping("/admin/v1/tracking/versions/{versionId}/questions")
+  VersionView questions(
+      @AuthenticationPrincipal Jwt token,
+      @PathVariable UUID versionId,
+      @RequestBody @Size(max = Modules.MAX_QUESTIONS) List<@NotBlank String> codes) {
+    var staff = gate.require(token, true);
+    modules.saveQuestions(versionId, codes, staff);
+    audit.adminAction(
+        "tracking.version.questions",
+        "module-version",
+        versionId.toString(),
+        Map.of("count", String.valueOf(codes.size())));
+    return view(found(versionId), staff);
+  }
+
   @PostMapping(value = "/admin/v1/tracking/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @ResponseStatus(HttpStatus.CREATED)
   ImageAssets.Asset upload(
@@ -361,32 +492,116 @@ class AdminModulesController {
     return asset;
   }
 
+  /**
+   * What the rule form may offer for this version: its signals, the operators that can read each
+   * and their comparisons, and the "unless" fields (D61). The validator checks against the same
+   * lists, so the builder keeps no copy of its own.
+   */
+  @GetMapping("/admin/v1/tracking/versions/{versionId}/rule-vocabulary")
+  RuleVocabulary ruleVocabulary(@AuthenticationPrincipal Jwt token, @PathVariable UUID versionId) {
+    gate.require(token, false);
+    var v = found(versionId);
+    var operators = care.solace.tracking.rules.Operators.all();
+    var signals =
+        care.solace.tracking.rules.SignalCatalog.forModule(modules.bound(v.id()), models.all())
+            .stream()
+            .map(
+                s ->
+                    new VocabularySignal(
+                        s.key(),
+                        s.signal(),
+                        s.element(),
+                        s.kind().name(),
+                        s.valueType().name(),
+                        s.values(),
+                        s.labels(),
+                        operators.stream()
+                            .filter(o -> o.accepts(s))
+                            .map(o -> new SignalOperator(o.code(), o.comparisons(s)))
+                            .toList()))
+            .toList();
+    return new RuleVocabulary(
+        signals,
+        operators.stream()
+            .map(o -> new VocabularyOperator(o.code(), o.fields(), o.evidenceKeys()))
+            .toList(),
+        questions.all().stream().map(ContextQuestion::code).toList(),
+        questions.all().stream().map(QuestionView::of).toList());
+  }
+
   /** Runs each rule of the draft against the made-up histories; never real people's data. */
   @PostMapping("/admin/v1/tracking/versions/{versionId}/test-run")
   List<TestResult> testRun(@AuthenticationPrincipal Jwt token, @PathVariable UUID versionId) {
     gate.require(token, false);
     var v = found(versionId);
-    LocalDate today = LocalDate.now(clock);
-    List<TestResult> out = new ArrayList<>();
-    for (var history : SyntheticHistories.all(today)) {
-      var signals =
-          history.signals(
-              today, (int) core.number("solace.tracking.cycle.new-period-gap-days", gapDays));
-      for (var r : store.rules(v.id())) {
-        var result = RuleEngine.evaluate(r.conditions(), signals);
-        boolean unless =
-            care.solace.tracking.rules.PatternCheck.blockedByUnless(
-                r.unless(), history.profile(), null);
-        out.add(
-            new TestResult(
-                history.code(),
-                r.code(),
-                result.held() && !unless,
-                result.held() && unless,
-                ModuleStore.JSON.valueToTree(result.conditions())));
-      }
+    return testRuns.run(Modules.testable(store.rules(v.id()))).stream()
+        .map(
+            r ->
+                new TestResult(
+                    r.history(),
+                    r.historyLabels(),
+                    r.rule(),
+                    r.fires(),
+                    r.blockedByUnless(),
+                    ModuleStore.JSON.valueToTree(r.conditions())))
+        .toList();
+  }
+
+  /** The made-up histories rules are tested against, seeded ones first (D61). */
+  @GetMapping("/admin/v1/tracking/synthetic-histories")
+  List<HistoryView> histories(@AuthenticationPrincipal Jwt token) {
+    gate.require(token, false);
+    return histories.all().stream().map(HistoryView::of).toList();
+  }
+
+  /**
+   * Adds a history from a recipe. Drafters and Clinical reviewers add them next to the rules they
+   * write or review; a history is never edited, so a past test run stays explainable.
+   */
+  @PostMapping("/admin/v1/tracking/synthetic-histories")
+  @ResponseStatus(HttpStatus.CREATED)
+  HistoryView addHistory(@AuthenticationPrincipal Jwt token, @Valid @RequestBody HistoryRequest r) {
+    var staff = gate.require(token, true);
+    if (!staff.clinicalReviewer()
+        && !staff.roles().contains("OPERATIONS")
+        && !staff.roles().contains("SUPER_ADMIN")) {
+      throw new SolaceException(CommonError.ACCESS_DENIED);
     }
-    return out;
+    String en = r.labels().en() == null ? "" : r.labels().en().trim();
+    String fr = r.labels().fr() == null ? "" : r.labels().fr().trim();
+    JsonNode context =
+        r.context() == null || r.context().isNull()
+            ? ModuleStore.JSON.createObjectNode()
+            : r.context();
+    if (en.isEmpty()
+        || fr.isEmpty()
+        || en.length() > 80
+        || fr.length() > 80
+        || !SyntheticHistories.problems(
+                r.recipe(),
+                context,
+                code -> library.latest(code).orElse(null),
+                code -> questions.find(code).orElse(null))
+            .isEmpty()) {
+      throw new SolaceException(CommonError.REQUEST_INVALID);
+    }
+    if (histories.exists(r.code())) {
+      throw new SolaceException(CommonError.CONFLICT);
+    }
+    histories.add(
+        r.code(),
+        ModuleStore.JSON.valueToTree(new Text(en, fr)),
+        r.recipe(),
+        context,
+        staff.id(),
+        staff.name(),
+        clock.instant());
+    audit.adminAction("tracking.history.add", "synthetic-history", r.code(), Map.of());
+    return histories.all().stream()
+        .filter(h -> h.code().equals(r.code()))
+        .findFirst()
+        .map(HistoryView::of)
+        .orElseThrow();
   }
 
   @PostMapping("/admin/v1/tracking/versions/{versionId}/submission")
@@ -463,7 +678,9 @@ class AdminModulesController {
           .byId(b.elementId())
           .ifPresent(
               e ->
-                  elements.add(new BindingView(e.code(), e.version(), b.required(), b.position())));
+                  elements.add(
+                      new BindingView(
+                          e.code(), e.version(), b.required(), b.position(), Group.of(b))));
     }
     return new VersionView(
         v.id(),
@@ -479,6 +696,8 @@ class AdminModulesController {
         d.imageAssetId(),
         d.minAge(),
         d.enrolmentQuestion(),
+        store.questions(v.id()),
+        d.presentation(),
         d.reminderDefault(),
         elements,
         store.rules(v.id()).stream()
@@ -496,7 +715,8 @@ class AdminModulesController {
                         r.cooldownDays(),
                         r.repeatWithinDays(),
                         r.position(),
-                        RuleRules.problems(r.conditions(), r.unless(), bound)))
+                        RuleRules.problems(
+                            r.conditions(), r.unless(), bound, models.all(), questions.all())))
             .toList(),
         store.reviews(v.id()).stream()
             .map(x -> new ReviewView(x.reviewerName(), x.decision(), x.comments(), x.decidedAt()))

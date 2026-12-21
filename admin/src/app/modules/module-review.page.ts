@@ -16,6 +16,7 @@ import { orThrow } from '../api/core-api';
 import { TrackingApi, type TrackingSchemas } from '../api/tracking-api';
 import { StaffSession } from '../auth/staff-session';
 import { canDraft, canReview, textIn } from './module-shared';
+import { BackLink } from '../shared/back-link';
 
 type Version = TrackingSchemas['ModuleVersion'];
 type Rule = TrackingSchemas['Rule'];
@@ -36,12 +37,10 @@ const CHECKS = ['thresholds', 'wording', 'languages', 'specialty'] as const;
  */
 @Component({
   selector: 'sl-module-review',
-  imports: [TranslocoPipe, FormsModule, RouterLink],
+  imports: [BackLink, TranslocoPipe, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav class="crumbs sl-meta" [attr.aria-label]="'admin.modules.review.title' | transloco">
-      <a routerLink="/modules">{{ 'admin.modules.title' | transloco }}</a>
-    </nav>
+    <sl-back-link to="/modules" [label]="'admin.modules.title' | transloco" />
     @if (error()) {
       <div class="sl-card">
         <p>{{ 'common.checkConnection' | transloco }}</p>
@@ -191,9 +190,6 @@ const CHECKS = ['thresholds', 'wording', 'languages', 'specialty'] as const;
     }
   `,
   styles: `
-    .crumbs {
-      margin-bottom: var(--space-8);
-    }
     .heading {
       font-weight: 600;
       margin: var(--space-4) 0;
@@ -296,7 +292,10 @@ export class ModuleReviewPage {
       textIn(p?.enrolmentQuestion?.question, lang),
       textIn(v.enrolmentQuestion?.question, lang),
     );
+    add(t('questions'), (p?.questions ?? []).join(', '), (v.questions ?? []).join(', '));
     add(t('elements'), elementsText(p), elementsText(v));
+    add(t('groups'), groupsText(p, lang), groupsText(v, lang));
+    add(t('presentation'), presentationText(p, lang), presentationText(v, lang));
     const before = new Map((p?.rules ?? []).map((r) => [r.code, r]));
     for (const r of v.rules ?? []) {
       const old = before.get(r.code);
@@ -448,6 +447,30 @@ function elementsText(v: Version | null): string {
   return (v?.elements ?? []).map((b) => b.code).join(', ');
 }
 
+function groupsText(v: Version | null, lang: string): string {
+  return (v?.elements ?? [])
+    .filter((b) => b.group)
+    .map((b) => `${b.code}: ${textIn(b.group!.labels, lang)}`)
+    .join(', ');
+}
+
+/** What the app shows for the module, as plain text, so two versions can be compared (D61). */
+function presentationText(v: Version | null, lang: string): string {
+  const p = v?.presentation;
+  if (!p) return '';
+  return [
+    p.title ? textIn(p.title, lang) : '',
+    p.saveLabel ? textIn(p.saveLabel, lang) : '',
+    p.episode ? `${p.episode.model}: ${textIn(p.episode.dayLabel, lang)}` : '',
+    p.episode?.historyTitle ? textIn(p.episode.historyTitle, lang) : '',
+    (p.trends ?? []).join(', '),
+    p.quickLog ?? '',
+    p.quickLogTitle ? textIn(p.quickLogTitle, lang) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 /** A rule's reviewable parts as plain text, so two versions can be compared. */
 function ruleParts(r: Rule, lang: string): Map<string, string> {
   const conditions = (r.conditions ?? [])
@@ -468,7 +491,14 @@ function ruleParts(r: Rule, lang: string): Map<string, string> {
     .join('; ');
   return new Map([
     ['conditions', conditions],
-    ['unless', (r.unless ?? []).map((u) => u.field).join(', ')],
+    [
+      'unless',
+      (r.unless ?? [])
+        .map((u) =>
+          u.question ? `${u.question} = ${String(u.equals ?? u.includes)}` : (u.field ?? ''),
+        )
+        .join(', '),
+    ],
     ['outcome', [r.outcome, ...(r.specialtyCodes ?? [])].join(' ')],
     ['message', lang === 'fr' ? r.messageFr : r.messageEn],
     ['cooldown', String(r.cooldownDays)],

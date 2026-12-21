@@ -37,7 +37,7 @@ class ModuleBuilderIntegrationTest extends TrackingStackTest {
       staff("cr-1", "Dr. Fomba Grace", "CLINICAL_REVIEWER");
 
   private static final String LONG_CYCLES =
-      "[{\"signal\":\"cycle_length_days\",\"operator\":\"consecutive_cycles\",\"comparison\":\"gt\",\"threshold\":35,\"count\":3}]";
+      "[{\"signal\":\"menstrual_cycle.length_days\",\"operator\":\"consecutive_episodes\",\"comparison\":\"gt\",\"threshold\":35,\"count\":3}]";
 
   @Test
   void aModuleIsDraftedReviewedBySomeoneElseAndPublished() throws Exception {
@@ -60,6 +60,137 @@ class ModuleBuilderIntegrationTest extends TrackingStackTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("[{\"code\":\"mood\",\"version\":\"1\",\"required\":true}]"))
         .andExpect(status().isConflict());
+  }
+
+  @Test
+  void thePresentationAndGroupsMustFitTheBoundElements() throws Exception {
+    String id = draft("pres_" + UUID.randomUUID().toString().substring(0, 6), ops);
+    // A trend on an element that is not bound is refused.
+    presentation(id, "{\"trends\":[\"daily_value:mood\"]}").andExpect(status().isBadRequest());
+    presentation(
+            id,
+            "{\"episode\":{\"model\":\"menstrual_cycle\","
+                + "\"dayLabel\":{\"en\":\"cycle day {{n}}\",\"fr\":\"jour {{n}} du cycle\"}},"
+                + "\"trends\":[\"menstrual_cycle.length_days\"],"
+                + "\"quickLog\":\"flow_intensity\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.presentation.episode.model").value("menstrual_cycle"))
+        .andExpect(jsonPath("$.problems.length()").value(0));
+    // Saving the details leaves the presentation as it is.
+    mvc.perform(get("/admin/v1/tracking/versions/" + id).with(ops))
+        .andExpect(jsonPath("$.presentation.quickLog").value("flow_intensity"));
+    // A group whose members are apart is refused.
+    String label = "\"labels\":{\"en\":\"Period\",\"fr\":\"Règles\"}";
+    mvc.perform(
+            put("/admin/v1/tracking/versions/" + id + "/elements")
+                .with(ops)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "[{\"code\":\"flow_intensity\",\"version\":\"1\",\"required\":true,"
+                        + "\"group\":{\"code\":\"period\","
+                        + label
+                        + "}},{\"code\":\"note\",\"version\":\"1\",\"required\":false},"
+                        + "{\"code\":\"period_start\",\"version\":\"1\",\"required\":true,"
+                        + "\"group\":{\"code\":\"period\","
+                        + label
+                        + "}}]"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
+            put("/admin/v1/tracking/versions/" + id + "/elements")
+                .with(ops)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "[{\"code\":\"flow_intensity\",\"version\":\"1\",\"required\":true,"
+                        + "\"group\":{\"code\":\"period\","
+                        + label
+                        + "}},{\"code\":\"period_start\",\"version\":\"1\",\"required\":true,"
+                        + "\"group\":{\"code\":\"period\","
+                        + label
+                        + "}},{\"code\":\"note\",\"version\":\"1\",\"required\":false}]"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.elements[1].group.labels.fr").value("Règles"))
+        .andExpect(jsonPath("$.problems.length()").value(0));
+    // Unbinding the quick-log element leaves the presentation pointing nowhere: not ready.
+    mvc.perform(
+            put("/admin/v1/tracking/versions/" + id + "/elements")
+                .with(ops)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[{\"code\":\"period_start\",\"version\":\"1\",\"required\":true}]"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.problems[0]").value("presentation"));
+  }
+
+  private ResultActions presentation(String id, String body) throws Exception {
+    return mvc.perform(
+        put("/admin/v1/tracking/versions/" + id + "/presentation")
+            .with(ops)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  @Test
+  void eachRuleNeedsAHistoryThatFiresItAndOneThatDoesNot() throws Exception {
+    String id = draft("tests_" + UUID.randomUUID().toString().substring(0, 6), ops);
+    String lightFlow =
+        "[{\"signal\":\"daily_value\",\"element\":\"flow_intensity\",\"operator\":\"days_in_window\","
+            + "\"comparison\":\"eq\",\"threshold\":\"light\",\"mode\":\"at_least\",\"count\":5,"
+            + "\"window\":14,\"minData\":5}]";
+    rule(
+            id,
+            "test.light_flow",
+            lightFlow,
+            "You logged light flow on {count} of the last {window} days.",
+            "Vous avez noté un flux léger {count} jours sur les {window} derniers.")
+        .andExpect(status().isCreated());
+    // No seeded history logs light flow, so the rule is untested and cannot be submitted.
+    mvc.perform(get("/admin/v1/tracking/versions/" + id).with(ops))
+        .andExpect(jsonPath("$.problems[0]").value("tests:test.light_flow"));
+    mvc.perform(post("/admin/v1/tracking/versions/" + id + "/submission").with(ops))
+        .andExpect(status().isConflict());
+
+    // The seeds are there, named in EN and FR.
+    mvc.perform(get("/admin/v1/tracking/synthetic-histories").with(reviewer))
+        .andExpect(jsonPath("$[?(@.code == 'long_cycles')].labels.fr").value("Cycles longs"))
+        .andExpect(jsonPath("$[?(@.code == 'long_cycles')].seeded").value(true));
+    String code = "light_flow_" + UUID.randomUUID().toString().substring(0, 6);
+    String body =
+        "{\"code\":\""
+            + code
+            + "\",\"labels\":{\"en\":\"Light flow\",\"fr\":\"Flux léger\"},"
+            + "\"recipe\":{\"parts\":[{\"pattern\":\"constant\",\"element\":\"flow_intensity\","
+            + "\"value\":\"light\",\"days\":14}]},\"context\":{\"trying_to_conceive\":false}}";
+    // A value the element cannot take is refused.
+    mvc.perform(
+            post("/admin/v1/tracking/synthetic-histories")
+                .with(reviewer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.replace("\"light\",\"days\"", "\"pale\",\"days\"")))
+        .andExpect(status().isBadRequest());
+    // A Clinical reviewer adds one next to the rule; the code is then taken.
+    mvc.perform(
+            post("/admin/v1/tracking/synthetic-histories")
+                .with(reviewer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.createdByName").value("Dr. Fomba Grace"))
+        .andExpect(jsonPath("$.seeded").value(false));
+    mvc.perform(
+            post("/admin/v1/tracking/synthetic-histories")
+                .with(reviewer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isConflict());
+
+    mvc.perform(post("/admin/v1/tracking/versions/" + id + "/test-run").with(ops))
+        .andExpect(jsonPath("$[?(@.history == '%s')].fires".formatted(code)).value(true))
+        .andExpect(
+            jsonPath("$[?(@.history == '%s')].historyLabels.en".formatted(code))
+                .value("Light flow"));
+    mvc.perform(get("/admin/v1/tracking/versions/" + id).with(ops))
+        .andExpect(jsonPath("$.problems.length()").value(0));
+    mvc.perform(post("/admin/v1/tracking/versions/" + id + "/submission").with(ops))
+        .andExpect(status().isOk());
   }
 
   @Test

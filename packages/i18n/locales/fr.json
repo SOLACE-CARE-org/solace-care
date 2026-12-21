@@ -1189,7 +1189,7 @@
       "notApplicable": "s.o.",
       "state": {
         "DRAFT": "brouillon v{{n}}",
-        "IN_REVIEW": "v{{n}} en revue",
+        "IN_REVIEW": "v{{n}} en relecture",
         "APPROVED": "v{{n}} approuvée",
         "PUBLISHED": "v{{n}}",
         "RETIRED": "v{{n}} retirée"
@@ -1236,25 +1236,16 @@
         "enrolment": "Inscription",
         "minAge": "Âge minimum",
         "reminder": "Rappel suggéré",
-        "question": "Question d'inscription",
-        "questionKind": {
-          "NONE": "Aucune",
-          "YES_NO": "Oui ou non",
-          "CHOICE": "Choix court"
-        },
-        "questionEn": "Question · EN",
-        "questionFr": "Question · FR",
-        "option": "Option {{n}}",
-        "optionCode": "Code",
-        "optionEn": "EN",
-        "optionFr": "FR",
-        "addOption": "Ajouter une option",
-        "removeOption": "Retirer l'option {{n}}",
         "questionNote": "Solace ne demande jamais le sexe à la naissance. Une réponse d'inscription peut seulement désactiver des règles.",
         "preview": "Aperçu · carte du catalogue",
         "add": "Ajouter",
         "save": "Enregistrer le brouillon",
-        "next": "Suivant : éléments"
+        "next": "Suivant : éléments",
+        "questions": "Questions à l'inscription",
+        "questionsNone": "Aucune question de contexte n'est encore publiée.",
+        "questionsHint": "Posées une fois à l'inscription, {{n}} au plus. Chaque réponse peut être passée.",
+        "oldQuestion": "Ancienne question d'inscription, gardée jusqu'à ce que vous la retiriez : {{question}}",
+        "removeOldQuestion": "Retirer l'ancienne question"
       },
       "elements": {
         "library": "Bibliothèque d'éléments",
@@ -1270,7 +1261,13 @@
         "note": "Un élément partagé avec un autre module n'est demandé qu'une fois par jour aux usagers des deux. Au-delà de 6 éléments, le créateur avertit que la saisie peut dépasser 30 secondes.",
         "tooMany": "Plus de 6 éléments : la saisie peut dépasser 30 secondes.",
         "back": "Retour",
-        "next": "Suivant : règles"
+        "next": "Suivant : règles",
+        "group": "Grouper",
+        "ungroup": "Dégrouper",
+        "groupCode": "Code du groupe",
+        "groupLabelEn": "Libellé du groupe · EN",
+        "groupLabelFr": "Libellé du groupe · FR",
+        "groupNote": "Les éléments groupés s'affichent ensemble sous un même libellé. Les éléments d'un groupe se suivent."
       },
       "rules": {
         "none": "Aucune règle pour l'instant. Un module sans règle sert seulement à noter.",
@@ -1280,11 +1277,6 @@
         "conditions": "Conditions : toutes doivent être vraies (1 à 3)",
         "signal": "Signal",
         "daily": "{{name}}, quotidien",
-        "signals": {
-          "cycle_length_days": "Durée du cycle",
-          "period_days": "Durée des règles",
-          "very_heavy_days": "Jours très abondants"
-        },
         "operator": "Opérateur",
         "operators": {
           "days_in_window": "jours sur la période",
@@ -1323,7 +1315,7 @@
         "messageEn": "Message · EN",
         "messageFr": "Message · FR",
         "placeholders": "Vous pouvez utiliser {n}, {threshold}, {window}, {count}, {average} et {logged}.",
-        "blockedNote": "Les termes évoquant un diagnostic sont bloqués. Conditions « sauf si » : {{unless}} (les champs du profil et la réponse d'inscription peuvent seulement désactiver une règle).",
+        "blockedNote": "Les termes évoquant un diagnostic sont bloqués. Conditions « sauf si » : {{unless}} (les réponses aux questions de contexte peuvent seulement désactiver une règle).",
         "unlessNone": "aucune",
         "needsFixing": "Cette règle doit être corrigée avant d'envoyer la version.",
         "save": "Enregistrer la règle",
@@ -1334,22 +1326,16 @@
         "fires": "Se déclenche",
         "doesNotFire": "Ne se déclenche pas",
         "switchedOff": "Désactivée par « sauf si »",
-        "history": {
-          "regular_cycles": "Cycles réguliers",
-          "long_cycles": "Cycles longs",
-          "long_cycles_hormonal_treatment": "Cycles longs, traitement hormonal",
-          "long_periods": "Règles longues",
-          "heavy_flow": "Flux abondant",
-          "no_period": "Pas de règles",
-          "no_period_trying_to_conceive": "Pas de règles, projet de grossesse",
-          "low_mood_two_weeks": "Humeur basse pendant deux semaines",
-          "good_mood": "Bonne humeur",
-          "short_sleep": "Sommeil court",
-          "enough_sleep": "Sommeil suffisant",
-          "sparse_logging": "Saisie irrégulière"
-        },
         "back": "Retour",
-        "submit": "Envoyer en revue clinique"
+        "submit": "Envoyer en revue clinique",
+        "unlessTitle": "Désactiver quand",
+        "unlessQuestion": "Question",
+        "unlessAnswer": "Réponse",
+        "unlessOld": "Ancienne condition : {{field}}",
+        "removeUnless": "Retirer la condition {{n}}",
+        "addUnless": "Ajouter une réponse qui la désactive",
+        "yes": "Oui",
+        "no": "Non"
       },
       "problems": {
         "title": "Avant de pouvoir l'envoyer",
@@ -1360,7 +1346,11 @@
         "image": "Une image de carte",
         "elements": "Au moins un élément",
         "requiredElement": "Au moins un élément obligatoire",
-        "rule": "Corriger la règle {{code}}"
+        "rule": "Corriger la règle {{code}}",
+        "presentation": "L'affichage correspond aux éléments",
+        "groups": "Éléments groupés côte à côte avec un seul libellé",
+        "tests": "La règle {{code}} doit avoir un historique de test qui la déclenche et un qui ne la déclenche pas",
+        "retiredElement": "Uniquement des éléments publiés"
       },
       "review": {
         "title": "Revue clinique",
@@ -1385,7 +1375,10 @@
           "minAge": "Âge minimum",
           "reminder": "Rappel suggéré",
           "question": "Question d'inscription",
-          "elements": "Éléments"
+          "elements": "Éléments",
+          "questions": "Questions à l'inscription",
+          "groups": "Groupes d'éléments",
+          "presentation": "Affichage dans l'application"
         },
         "newImage": "Nouvelle image",
         "ruleField": "{{code}}, {{part}}",
@@ -1412,6 +1405,69 @@
         "publish": "Publier la v{{n}}",
         "retire": "Retirer la v{{n}}",
         "notInReview": "Cette version n'attend pas de revue."
+      },
+      "shown": {
+        "title": "Affichage dans l'application",
+        "note": "Chaque partie est facultative. Un texte doit exister en EN et en FR, 60 caractères au plus.",
+        "titleEn": "Titre de la saisie · EN",
+        "titleFr": "Titre de la saisie · FR",
+        "saveEn": "Bouton d'enregistrement · EN",
+        "saveFr": "Bouton d'enregistrement · FR",
+        "episode": "Jour affiché dans l'en-tête",
+        "noEpisode": "Aucun",
+        "dayEn": "Libellé du jour · EN",
+        "dayFr": "Libellé du jour · FR",
+        "historyEn": "Titre des épisodes passés · EN",
+        "historyFr": "Titre des épisodes passés · FR",
+        "dayHint": "Le libellé du jour doit contenir {{n}} à la place du numéro du jour.",
+        "trends": "Affiché dans Tendances",
+        "noTrends": "Enregistrez d'abord les éléments pour choisir ce que Tendances affiche.",
+        "trendsHint": "12 au plus, dans l'ordre choisi. Sans choix, Tendances affiche tous les éléments possibles.",
+        "quickLog": "Une touche sur l'accueil",
+        "noQuickLog": "Aucun",
+        "refused": "Les éléments sont enregistrés, mais l'affichage ne leur correspond pas. Vérifiez que chaque texte existe en EN et en FR et que le libellé du jour contient {{n}}.",
+        "quickEn": "Question affichée · EN",
+        "quickFr": "Question affichée · FR"
+      },
+      "history": {
+        "open": "Ajouter un historique de test",
+        "title": "Ajouter un historique de test",
+        "note": "Inventé, jamais une vraie personne. Construit à partir d'aujourd'hui. Une fois ajouté, il est gardé tel quel.",
+        "code": "Code",
+        "nameEn": "Nom · EN",
+        "nameFr": "Nom · FR",
+        "part": "Partie {{n}}",
+        "pattern": "Modèle",
+        "patterns": {
+          "constant": "La même valeur chaque jour",
+          "alternating": "Des valeurs à tour de rôle",
+          "sparse": "Un jour sur quelques-uns",
+          "episodes": "Des épisodes, comme des cycles"
+        },
+        "element": "Élément",
+        "start": "Commence par",
+        "lengths": "Durées des épisodes passés en jours, du plus ancien au plus récent, séparées par des virgules",
+        "currentDay": "Jour de l'épisode en cours aujourd'hui",
+        "activity": "Noté pendant chaque épisode",
+        "activeValue": "Valeur au début de chaque épisode",
+        "activeDays": "Pendant combien de jours",
+        "afterValue": "Valeur ensuite",
+        "afterDays": "Pendant combien de jours (0 pour aucun)",
+        "days": "Jours avant aujourd'hui",
+        "value": "Valeur",
+        "values": "Valeurs à tour de rôle, séparées par des virgules",
+        "every": "Un jour sur",
+        "choices": "Valeurs : {{values}}",
+        "remove": "Retirer",
+        "removePart": "Retirer la partie {{n}}",
+        "addPart": "Ajouter un autre élément",
+        "answers": "Réponses pour « sauf si »",
+        "notAnswered": "Sans réponse",
+        "cancel": "Annuler",
+        "add": "Ajouter l'historique",
+        "codeTaken": "Un historique avec ce code existe déjà.",
+        "refused": "Tracking ne peut pas construire cet historique. Vérifiez que chaque valeur convient à son élément et que chaque nom existe en EN et en FR.",
+        "notAllowed": "Seuls les rédacteurs et les relecteurs cliniques peuvent ajouter des historiques de test."
       }
     },
     "healthCheck": {
@@ -1950,6 +2006,386 @@
         "tracking_rules_wording": "Formulations interdites dans le message d'une règle, et phrases permises malgré tout"
       },
       "evalFor": "Cas d'évaluation pour {{feature}}"
+    },
+    "elements": {
+      "title": "Éléments",
+      "subtitle": "Ce que les personnes peuvent noter. Créez-en un à partir d'un affichage que l'application connaît déjà. Un relecteur clinique l'approuve avant qu'un module puisse l'utiliser.",
+      "manage": "Éléments",
+      "new": "Nouvel élément",
+      "empty": "Aucun élément pour l'instant.",
+      "col": {
+        "element": "Élément",
+        "view": "Comment l'application demande",
+        "published": "Publiée",
+        "workingOn": "En cours"
+      },
+      "back": "Éléments",
+      "newTitle": "Nouvel élément",
+      "heading": "{{name}} v{{n}}",
+      "code": "Code",
+      "codeHint": "Lettres minuscules, chiffres et tirets bas. Les modules et les règles désignent l'élément par ce code : il ne pourra plus changer.",
+      "codeTaken": "Une version de cet élément est déjà en cours.",
+      "valueType": "Type de réponse",
+      "type": {
+        "INT": "Un point sur une échelle",
+        "MINUTES": "Une durée",
+        "ENUM": "Un choix dans une liste",
+        "BOOL": "Oui ou non",
+        "DATE": "Un événement daté",
+        "TEXT": "Une note privée"
+      },
+      "view": "Comment l'application demande",
+      "views": {
+        "scale_5": "Cinq boutons nommés",
+        "duration_stepper": "Sélecteur d'heures et de minutes",
+        "choice_chips": "Puces de choix",
+        "toggle": "Interrupteur oui ou non",
+        "flow_calendar": "Jour par jour sur un calendrier",
+        "event_marker": "Un appui marque le jour",
+        "free_text": "Note privée"
+      },
+      "noView": "Aucune vue de l'application ne prend cela. Une nouvelle vue demande du travail sur l'application.",
+      "limits": "Limites",
+      "min": "Minimum",
+      "max": "Maximum",
+      "step": "Pas (minutes)",
+      "maxLength": "Note la plus longue (caractères)",
+      "choices": "Choix",
+      "points": "Un libellé par point",
+      "point": "Point {{n}}",
+      "valueCode": "Code",
+      "labelEn": "Anglais",
+      "labelFr": "Français",
+      "addChoice": "Ajouter un choix",
+      "removeChoice": "Retirer {{code}}",
+      "props": "Réglages de la vue",
+      "prop": {
+        "start": "Valeur de départ du sélecteur (minutes)"
+      },
+      "icon": "Icône",
+      "nameEn": "Nom en anglais",
+      "nameFr": "Nom en français",
+      "helpEn": "Aide en anglais (facultatif)",
+      "helpFr": "Aide en français (facultatif)",
+      "preview": "Sur le téléphone",
+      "previewIn": {
+        "en": "En anglais",
+        "fr": "En français"
+      },
+      "hours": "{{h}} h {{m}}",
+      "yes": "Oui",
+      "save": "Enregistrer le brouillon",
+      "saved": "Enregistré.",
+      "submit": "Envoyer en relecture clinique",
+      "minApp": "Affiché à partir de l'application {{v}}",
+      "readOnly": "Créez une nouvelle version pour modifier l'élément.",
+      "newVersion": "Créer une nouvelle version",
+      "openWorking": "Ouvrir v{{n}}",
+      "boundBy": "{{n}} versions de module utilisent cette version, elle ne peut donc pas encore être retirée.",
+      "publish": "Publier v{{n}}",
+      "retire": "Retirer v{{n}}",
+      "problems": {
+        "title": "Avant de pouvoir l'envoyer",
+        "labels": "Un nom en anglais et en français, et une aide dans les deux langues ou dans aucune",
+        "values": "Un libellé pour chaque choix en anglais et en français",
+        "inputView": "Un affichage de l'application qui accepte ce type de réponse",
+        "viewProps": "Des réglages que l'affichage accepte, dans les limites",
+        "icon": "Une icône de l'application",
+        "constraints": "Des limites adaptées au type de réponse"
+      },
+      "review": {
+        "title": "Relecture clinique",
+        "approve": "Approuver",
+        "return": "Renvoyer avec des commentaires",
+        "comments": "Commentaires",
+        "approved": "Approuvé par {{who}}.",
+        "drafter": "Vous avez rédigé cette version, un autre relecteur l'approuve donc.",
+        "waiting": "En attente d'un relecteur clinique.",
+        "decision": {
+          "APPROVED": "{{who}} a approuvé",
+          "RETURNED": "{{who}} l'a renvoyé"
+        },
+        "commentsHint": "Obligatoires pour la renvoyer. La personne qui l'a rédigée les verra.",
+        "history": "Historique de la relecture"
+      },
+      "basics": "Ce qu'il enregistre",
+      "names": "Nom et aide",
+      "remove": "Retirer",
+      "emptyBody": "Les éléments sont ce que les personnes notent, comme le sommeil ou la douleur. Créez-en un à partir d'un affichage que l'application connaît déjà.",
+      "meta": "Code {{code}} · Rédigé par {{who}}",
+      "newIntro": "Nommez-le en anglais et en français, puis choisissez ce qu'il enregistre et comment l'application le demande.",
+      "helpHint": "L'aide tient en une ligne courte sous le nom. Donnez-la dans les deux langues ou dans aucune.",
+      "chooseIcon": "Choisir une icône",
+      "choicesHint": "Les règles désignent un choix par son code. Chaque choix a besoin d'un libellé dans les deux langues.",
+      "pointsHint": "Un libellé pour chaque point de l'échelle, dans les deux langues.",
+      "pointCol": "Point",
+      "choiceEnN": "{{n}} en anglais",
+      "choiceFrN": "{{n}} en français",
+      "choiceCodeN": "Code du choix {{n}}",
+      "publishHint": "La publication rend cette version disponible pour les modules. Chaque module garde la version avec laquelle il a été construit jusqu'à sa prochaine publication."
+    },
+    "episodes": {
+      "title": "Modèles d'épisodes",
+      "manage": "Modèles d'épisodes",
+      "subtitle": "Comment l'application repère des épisodes, comme un cycle ou une crise de migraine, dans ce que les personnes notent, et ce qu'elle mesure dans chacun. Construit à partir d'éléments publiés. Un relecteur clinique approuve chaque version.",
+      "new": "Nouveau modèle d'épisode",
+      "empty": "Aucun modèle d'épisode pour l'instant.",
+      "col": {
+        "model": "Modèle",
+        "reads": "Lit",
+        "published": "Publié",
+        "workingOn": "En cours"
+      },
+      "back": "Modèles d'épisodes",
+      "newTitle": "Nouveau modèle d'épisode",
+      "heading": "{{name}} v{{n}}",
+      "basics": "Nom",
+      "code": "Code",
+      "codeHint": "Lettres minuscules, chiffres et tirets bas. Les règles lisent ses mesures sous la forme code.mesure : il ne pourra plus changer.",
+      "codeTaken": "Ce modèle a déjà une version en cours.",
+      "nameEn": "Nom en anglais",
+      "nameFr": "Nom en français",
+      "finding": "Comment les épisodes sont repérés",
+      "start": "Ce qui marque le début",
+      "end": "Ce qui marque la fin (facultatif)",
+      "activity": "Activité au jour le jour (facultatif)",
+      "none": "Aucun",
+      "active": "Valeurs qui comptent comme actives",
+      "gap": "Jours sans activité avant la fin",
+      "gapHint": "Après ce nombre de jours calmes, le jour actif suivant ouvre un nouvel épisode.",
+      "span": "Durée d'un épisode",
+      "spans": {
+        "UNTIL_NEXT_START": "Jusqu'au début du suivant, comme un cycle",
+        "UNTIL_END": "Jusqu'à sa fin, comme une crise"
+      },
+      "metrics": "Ce que mesure chaque épisode",
+      "metricsHint": "Chaque épisode terminé donne un nombre par mesure. L'épisode en cours n'est jamais compté.",
+      "metricCode": "Code",
+      "metricKind": "Mesure",
+      "metricValue": "Valeur comptée",
+      "kinds": {
+        "LENGTH_DAYS": "Durée en jours",
+        "ACTIVE_DAYS": "Jours actifs",
+        "DAYS_WITH_VALUE": "Jours avec une valeur"
+      },
+      "labelEn": "Anglais",
+      "labelFr": "Français",
+      "addMetric": "Ajouter une mesure",
+      "removeMetric": "Retirer {{code}}",
+      "remove": "Retirer",
+      "save": "Enregistrer le brouillon",
+      "saved": "Enregistré.",
+      "submit": "Envoyer en relecture clinique",
+      "readOnly": "Créez une nouvelle version pour modifier le modèle.",
+      "publishHint": "La publication remplace la version utilisée et reconstruit les épisodes de chacun à partir de ce qu'il a noté.",
+      "usedBy": "{{n}} versions de modules lisent ce modèle, il ne peut donc pas encore être retiré.",
+      "tests": {
+        "title": "Historiques de test",
+        "hint": "Voyez ce que cette version repère dans chaque historique fictif. Rien n'est enregistré.",
+        "run": "Lancer sur les historiques de test",
+        "found": "{{n}} épisodes, {{c}} terminés",
+        "afterSave": "Enregistrez le brouillon pour le lancer sur les historiques de test.",
+        "again": "Relancer"
+      },
+      "problems": {
+        "title": "Avant de pouvoir l'envoyer",
+        "start": "Un élément de type événement, publié, qui marque le début",
+        "end": "Une fin qui soit un élément de type événement publié, autre que le début",
+        "activity": "Un élément d'activité publié qui enregistre un choix dans une liste",
+        "activeValues": "Au moins une valeur active parmi les choix de l'élément d'activité",
+        "span": "Une fin ou un élément d'activité, pour qu'un épisode qui dure jusqu'à sa fin puisse se terminer",
+        "metrics": "Une à huit mesures aux codes différents, adaptées aux éléments, en gardant chaque mesure publiée",
+        "labels": "Un nom en anglais et en français pour le modèle et pour chaque mesure"
+      },
+      "emptyBody": "Un modèle d'épisode repère des périodes, comme un cycle ou une crise, dans ce que les personnes notent, et mesure chacune.",
+      "meta": "Code {{code}} · Rédigé par {{who}}",
+      "newIntro": "Choisissez les éléments qui marquent un épisode et ce qu'il faut mesurer dans chacun.",
+      "findingHint": "Un épisode commence le jour où l'élément de début est noté. Il se termine à l'élément de fin, ou après une série de jours sans activité.",
+      "choose": "Choisir",
+      "metricN": "Mesure {{n}}"
+    },
+    "questions": {
+      "title": "Questions de contexte",
+      "manage": "Questions de contexte",
+      "subtitle": "Des questions sur la personne qui peuvent désactiver une règle pour elle, par exemple si elle essaie d'avoir un enfant. Chaque réponse est facultative et reste dans le Suivi. Un relecteur clinique approuve chaque version.",
+      "new": "Nouvelle question de contexte",
+      "empty": "Aucune question de contexte pour l'instant.",
+      "col": {
+        "question": "Question",
+        "asked": "Posée",
+        "published": "Publiée",
+        "workingOn": "En cours"
+      },
+      "back": "Questions de contexte",
+      "newTitle": "Nouvelle question de contexte",
+      "heading": "{{code}} v{{n}}",
+      "basics": "Question",
+      "code": "Code",
+      "codeHint": "Lettres minuscules, chiffres et tirets bas. Les modules et les règles désignent la question par ce code : il ne pourra plus changer.",
+      "codeTaken": "Cette question a déjà une version en cours.",
+      "questionEn": "Question en anglais",
+      "questionFr": "Question en français",
+      "type": "Type de réponse",
+      "types": {
+        "YES_NO": "Oui ou non",
+        "ONE_CHOICE": "Un seul choix",
+        "MANY_CHOICES": "Plusieurs choix"
+      },
+      "scope": "Où l'application la pose",
+      "scopes": {
+        "PROFILE": "Sur À propos de vous, où l'on peut la modifier",
+        "ENROLMENT": "À l'inscription à un module qui l'utilise"
+      },
+      "scopeShort": {
+        "PROFILE": "À propos de vous",
+        "ENROLMENT": "À l'inscription"
+      },
+      "options": "Choix",
+      "optionsHint": "De deux à douze choix. Les règles désignent un choix par son code.",
+      "optionCode": "Code",
+      "optionEn": "Anglais",
+      "optionFr": "Français",
+      "addOption": "Ajouter un choix",
+      "removeOption": "Retirer {{code}}",
+      "remove": "Retirer",
+      "save": "Enregistrer le brouillon",
+      "saved": "Enregistré.",
+      "submit": "Envoyer en relecture clinique",
+      "readOnly": "Créez une nouvelle version pour modifier la question.",
+      "publishHint": "La publication remplace la version en service. Les réponses déjà données sont conservées.",
+      "usedBy": "{{n}} versions de module posent cette question ou la lisent dans une règle, elle ne peut donc pas encore être retirée.",
+      "preview": {
+        "title": "Sur le téléphone",
+        "yes": "Oui",
+        "no": "Non",
+        "skip": "Passer",
+        "where": {
+          "PROFILE": "Affichée sur À propos de vous.",
+          "ENROLMENT": "Affichée à l'inscription à un module qui l'utilise."
+        },
+        "optional": "Facultatif. On peut ne pas répondre.",
+        "optionalMany": "Facultatif. On peut en choisir plusieurs, ou aucun."
+      },
+      "problems": {
+        "title": "Avant de pouvoir l'envoyer",
+        "type": "Le même type de réponse que la version publiée",
+        "question": "La question en anglais et en français, 200 caractères au plus",
+        "options": "De deux à douze choix, avec des codes différents et un nom dans les deux langues, en gardant chaque choix déjà publié (aucun pour oui ou non)"
+      },
+      "emptyBody": "Les questions de contexte permettent à une personne de préciser sa situation, par exemple une contraception, pour qu'une règle ne s'affiche pas pour elle.",
+      "meta": "Code {{code}} · Rédigée par {{who}}",
+      "newIntro": "Rédigez la question en anglais et en français, choisissez comment on y répond et où l'application la pose.",
+      "optionEnN": "Choix {{n}} en anglais",
+      "optionFrN": "Choix {{n}} en français",
+      "optionCodeN": "Code du choix {{n}}"
+    },
+    "wording": {
+      "title": "Liste de mots et réglages",
+      "subtitle": "Les mots que les messages des règles ne peuvent pas employer, et les valeurs avec lesquelles fonctionne le Suivi.",
+      "manage": "Liste de mots et réglages",
+      "words": {
+        "title": "Liste de mots",
+        "help": "Un message de règle ne peut pas être enregistré ni envoyé s'il emploie un mot bloqué. Un mot terminé par * bloque toutes les terminaisons. Les expressions autorisées, comme « pas un diagnostic », sont mises de côté en premier. Les relecteurs cliniques tiennent cette liste.",
+        "col": {
+          "pattern": "Mot ou expression",
+          "language": "Langue",
+          "kind": "Type",
+          "addedBy": "Ajouté par"
+        },
+        "kind": {
+          "BLOCK": "Bloqué",
+          "ALLOW": "Autorisé"
+        },
+        "language": {
+          "en": "Anglais",
+          "fr": "Français"
+        },
+        "launch": "Liste de lancement",
+        "add": "Ajouter",
+        "pattern": "Mot ou expression",
+        "remove": "Retirer {{pattern}}",
+        "invalid": "Utilisez des lettres, des chiffres, des espaces, des apostrophes ou des tirets, et au plus une * à la fin.",
+        "taken": "Ceci est déjà dans la liste.",
+        "try": "Tester un message",
+        "tryText": "Message",
+        "check": "Vérifier",
+        "passes": "Ce message passe la liste de mots.",
+        "blocked": "Il emploie : {{patterns}}",
+        "removeCol": "Retirer",
+        "count": "{{n}} entrées",
+        "filter": "Afficher",
+        "all": "Tout",
+        "addTitle": "Ajouter un mot ou une expression",
+        "tryHint": "Collez un message de règle pour voir si la liste de mots le laisse passer.",
+        "blockedLead": "Bloqué.",
+        "none": "Rien dans la liste ne correspond."
+      },
+      "settings": {
+        "title": "Réglages du suivi",
+        "help": "Les Opérations et les Super admins les modifient. Chaque modification demande une raison et reste dans le journal d'audit.",
+        "name": {
+          "snooze_days": "Une carte reportée reste masquée pendant",
+          "nudge_reminder_window_hours": "Un rappel de saisie en retard peut encore partir pendant",
+          "nudge_risk_pause_days": "Les rappels s'arrêtent après un signalement de sécurité pendant"
+        },
+        "unit": {
+          "days": "{{n}} jours",
+          "hours": "{{n}} heures"
+        },
+        "changedBy": "Modifié par {{who}}, {{when}}",
+        "edit": "Modifier : {{name}}",
+        "newValue": "Nouvelle valeur",
+        "reason": "Raison de la modification",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "outOfRange": "Choisissez une valeur de {{min}} à {{max}}.",
+        "change": "Modifier",
+        "defaultIs": "Par défaut {{value}}",
+        "hint": {
+          "snooze_days": "Quand une personne reporte une carte de suggestion.",
+          "nudge_reminder_window_hours": "Après l'heure choisie par la personne. Au-delà, le rappel n'est pas envoyé.",
+          "nudge_risk_pause_days": "Aucun rappel de saisie tant qu'un signalement de sécurité est ouvert, puis pendant cette durée."
+        },
+        "dialogTitle": "Modifier : {{name}}",
+        "current": "Actuellement {{value}}. Par défaut {{default}}.",
+        "range": "De {{min}} à {{max}}.",
+        "reasonHint": "Conservée dans le journal d'audit avec votre nom.",
+        "unitName": {
+          "days": "jours",
+          "hours": "heures"
+        }
+      }
+    },
+    "trackingNav": {
+      "label": "Paramétrage du suivi",
+      "modules": "Modules",
+      "elements": "Éléments",
+      "episodes": "Modèles d'épisodes",
+      "questions": "Questions de contexte",
+      "wording": "Mots et réglages"
+    },
+    "versionSteps": {
+      "label": "Où en est cette version",
+      "done": "Terminé :",
+      "DRAFT": "Brouillon",
+      "REVIEW": "Relecture clinique",
+      "PUBLISHED": "Publiée"
+    },
+    "requirements": {
+      "title": "Avant de pouvoir l'envoyer",
+      "afterSave": "Enregistrez le brouillon pour voir les vérifications ici.",
+      "ready": "Tout est en place. Elle peut partir en relecture clinique.",
+      "left": "{{n}} sur {{total}} restent à faire",
+      "met": "Fait :",
+      "notMet": "À faire :"
+    },
+    "versionLocked": {
+      "IN_REVIEW": "En relecture clinique.",
+      "PUBLISHED": "Publiée.",
+      "RETIRED": "Retirée."
+    },
+    "versionChange": {
+      "title": "Modifier"
     }
   },
   "roleChoice": {
@@ -2652,7 +3088,6 @@
     "offlineTitle": "Vous êtes hors ligne.",
     "offlineBody": "Réservation, paiement et appels demandent une connexion.",
     "emergencyOffline": "Les numéros d'urgence fonctionnent hors ligne",
-    "feeling": "Comment vous sentez-vous aujourd'hui ?",
     "feelingSaved": "Enregistré pour aujourd'hui. Vous pouvez le changer dans la journée."
   },
   "intro": {
@@ -2689,8 +3124,8 @@
     "addModule": "Ajouter un module",
     "notLoggedToday": "Pas noté aujourd'hui",
     "loggedToday": "Noté aujourd'hui",
-    "cycleDayNotLogged": "Jour {{n}} du cycle · pas noté aujourd'hui",
-    "cycleDayLogged": "Jour {{n}} du cycle · noté aujourd'hui",
+    "dayNotLogged": "{{day}} · pas noté aujourd'hui",
+    "dayLogged": "{{day}} · noté aujourd'hui",
     "seePattern": "{{module}} · voir le schéma",
     "waitingToSync": "En attente de synchro",
     "loggedOnPhone": "Noté aujourd'hui à {{time}} sur ce téléphone",
@@ -2718,18 +3153,15 @@
     },
     "log": {
       "title": "Noter aujourd'hui",
-      "checkinTitle": "Comment s'est passée la journée ?",
       "header": "{{module}} · {{date}}",
-      "headerCycle": "{{module}} · {{date}} · jour {{n}} du cycle",
       "optional": "(facultatif)",
       "notePrivate": "Privée. Un spécialiste ne voit vos notes que si vous acceptez de les partager.",
       "save": "Enregistrer la journée",
-      "saveCheckin": "Enregistrer le bilan",
       "decrease": "Moins",
       "increase": "Plus",
       "hours": "{{h}} h {{m}}",
       "nothingYet": "Choisissez au moins une réponse pour enregistrer.",
-      "periodDates": "Dates des règles"
+      "headerDay": "{{module}} · {{date}} · {{day}}"
     },
     "trend": {
       "title": "Tendances · {{module}}",
@@ -2753,7 +3185,6 @@
       "reminder": "Rappel quotidien",
       "reminderLine": "{{time}} · s'arrête si vous l'ignorez 5 jours de suite",
       "reminderOff": "Désactivé",
-      "cycles": "Vos derniers cycles",
       "cycleLine": "{{days}} jours",
       "leave": "Arrêter de suivre {{module}}",
       "leaveNote": "Vos données restent à vous, et vous pouvez rajouter le module quand vous voulez."
@@ -2783,6 +3214,20 @@
       "start": "Suivre {{count}} modules",
       "startOne": "Suivre 1 module",
       "skip": "Passer pour l'instant"
+    },
+    "about": {
+      "title": "À propos de vous",
+      "intro": "Quelques questions facultatives pour que vos recommandations vous correspondent. Une réponse peut seulement empêcher une recommandation de s'afficher, jamais en ajouter. Modifiez ou effacez une réponse quand vous voulez.",
+      "none": "Des questions apparaîtront ici quand un élément de votre suivi les utilise.",
+      "many": "Choisissez tout ce qui s'applique.",
+      "enrolIntro": "Ces questions sont facultatives. Une réponse peut seulement empêcher une recommandation de s'afficher.",
+      "clear": "Effacer la réponse",
+      "clearFor": "Effacer votre réponse à : {{question}}",
+      "unanswered": "Sans réponse",
+      "saved": "Enregistré.",
+      "notSaved": "Votre réponse n'a pas été enregistrée. Vérifiez votre connexion et réessayez.",
+      "noneTitle": "Rien à répondre pour le moment",
+      "privacy": "Vos réponses restent dans votre suivi. Elles servent seulement à choisir les recommandations à ne pas afficher."
     }
   },
   "healthCheck": {

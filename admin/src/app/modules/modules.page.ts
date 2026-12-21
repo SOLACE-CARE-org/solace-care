@@ -14,6 +14,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ApiProblem, orThrow } from '../api/core-api';
 import { TrackingApi, type TrackingSchemas } from '../api/tracking-api';
 import { StaffSession } from '../auth/staff-session';
+import { TrackingNav } from './tracking-nav';
 import { ACCENTS, type Accent, canDraft, stateOf, textIn } from './module-shared';
 
 type Row = TrackingSchemas['ModuleRow'];
@@ -26,20 +27,23 @@ type Summary = NonNullable<Row['versions']>[number];
  */
 @Component({
   selector: 'sl-modules',
-  imports: [TranslocoPipe, FormsModule, RouterLink],
+  imports: [TranslocoPipe, FormsModule, RouterLink, TrackingNav],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <sl-tracking-nav />
     <div class="head">
       <div>
         <h1 class="sl-title">{{ 'admin.modules.title' | transloco }}</h1>
         <a routerLink="/modules/lists" class="sl-meta">{{ 'admin.lists.title.tracking' | transloco }}</a>
         <p class="sl-muted subtitle">{{ 'admin.modules.subtitle' | transloco }}</p>
       </div>
-      @if (mayDraft()) {
-        <button type="button" class="sl-button sl-button--primary" (click)="openNew()">
-          {{ 'admin.modules.new' | transloco }}
-        </button>
-      }
+      <div class="head-actions">
+        @if (mayDraft()) {
+          <button type="button" class="sl-button sl-button--primary" (click)="openNew()">
+            {{ 'admin.modules.new' | transloco }}
+          </button>
+        }
+      </div>
     </div>
 
     <section class="sl-card table-card" aria-live="polite">
@@ -174,6 +178,10 @@ type Summary = NonNullable<Row['versions']>[number];
       align-items: start;
       gap: var(--space-16);
       margin-bottom: var(--space-20);
+    }
+    .head-actions {
+      display: flex;
+      gap: var(--space-8);
     }
     .subtitle {
       margin: var(--space-4) 0 0;

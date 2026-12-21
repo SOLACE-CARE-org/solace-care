@@ -4,8 +4,13 @@ import care.solace.errors.CommonError;
 import care.solace.errors.SolaceException;
 import care.solace.events.Events;
 import care.solace.tracking.TrackingError;
+import care.solace.tracking.context.ContextQuestions;
 import care.solace.tracking.elements.ElementLibrary;
+import care.solace.tracking.episodes.EpisodeModels;
 import care.solace.tracking.rules.RuleRules;
+import care.solace.tracking.rules.TestRuns;
+import care.solace.tracking.wording.WordingRules;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -49,12 +54,27 @@ public class Modules {
   private final ModuleStore store;
   private final ElementLibrary library;
   private final ApplicationEventPublisher events;
+  private final EpisodeModels models;
+  private final ContextQuestions questions;
+  private final TestRuns testRuns;
+  private final WordingRules wording;
   private final Clock clock;
 
   Modules(
-      ModuleStore store, ElementLibrary library, ApplicationEventPublisher events, Clock clock) {
+      ModuleStore store,
+      ElementLibrary library,
+      EpisodeModels models,
+      ContextQuestions questions,
+      TestRuns testRuns,
+      WordingRules wording,
+      ApplicationEventPublisher events,
+      Clock clock) {
     this.store = store;
     this.library = library;
+    this.models = models;
+    this.questions = questions;
+    this.testRuns = testRuns;
+    this.wording = wording;
     this.events = events;
     this.clock = clock;
   }
@@ -105,6 +125,7 @@ public class Modules {
         staff.name(),
         clock.instant());
     store.replaceBindings(id, store.bindings(base.id()));
+    store.replaceQuestions(id, store.questions(base.id()));
     for (var r : store.rules(base.id())) {
       store.saveRule(
           new ModuleStore.Rule(
@@ -155,13 +176,47 @@ public class Modules {
       UUID versionId, List<ModuleStore.Binding> bindings, StaffGate.Staff staff) {
     requireDrafter(staff);
     var v = draft(versionId);
+    // Only published elements can be bound; drafts and retired versions cannot (D61).
     for (var b : bindings) {
-      library
-          .byId(b.elementId())
-          .orElseThrow(() -> new SolaceException(CommonError.REQUEST_INVALID));
+      if (!library.byId(b.elementId()).map(ElementLibrary.Element::published).orElse(false)) {
+        throw new SolaceException(CommonError.REQUEST_INVALID);
+      }
+    }
+    if (!Presentation.groupProblems(bindings).isEmpty()) {
+      throw new SolaceException(CommonError.REQUEST_INVALID);
     }
     store.replaceBindings(versionId, bindings);
     renumber(v);
+  }
+
+  /** How the app shows the module, which must fit the elements bound now (D61). */
+  @Transactional
+  public void savePresentation(UUID versionId, JsonNode presentation, StaffGate.Staff staff) {
+    requireDrafter(staff);
+    draft(versionId);
+    JsonNode saved =
+        presentation == null || presentation.isNull() || presentation.isEmpty()
+            ? null
+            : presentation;
+    if (!Presentation.problems(saved, bound(versionId), models.all()).isEmpty()) {
+      throw new SolaceException(CommonError.REQUEST_INVALID);
+    }
+    store.savePresentation(versionId, saved);
+  }
+
+  /** At most 3 published context questions, asked once on enrolment (D61). */
+  public static final int MAX_QUESTIONS = 3;
+
+  @Transactional
+  public void saveQuestions(UUID versionId, List<String> codes, StaffGate.Staff staff) {
+    requireDrafter(staff);
+    draft(versionId);
+    if (codes.size() > MAX_QUESTIONS
+        || codes.stream().distinct().count() != codes.size()
+        || codes.stream().anyMatch(c -> questions.find(c).isEmpty())) {
+      throw new SolaceException(CommonError.REQUEST_INVALID);
+    }
+    store.replaceQuestions(versionId, codes);
   }
 
   private void renumber(ModuleStore.Version v) {
@@ -189,12 +244,13 @@ public class Modules {
   public ModuleStore.Rule saveRule(ModuleStore.Rule rule, StaffGate.Staff staff) {
     requireDrafter(staff);
     var v = draft(rule.moduleVersionId());
-    var problems = RuleRules.problems(rule.conditions(), rule.unless(), bound(v.id()));
+    var problems =
+        RuleRules.problems(
+            rule.conditions(), rule.unless(), bound(v.id()), models.all(), questions.all());
     if (!problems.isEmpty()) {
       throw new SolaceException(CommonError.REQUEST_INVALID);
     }
-    if (!RuleRules.wordingAllowed(rule.messageEn())
-        || !RuleRules.wordingAllowed(rule.messageFr())) {
+    if (!wording.allowed(rule.messageEn(), "en") || !wording.allowed(rule.messageFr(), "fr")) {
       throw new SolaceException(TrackingError.BLOCKED_WORDING);
     }
     boolean invites = rule.outcome().equals("INVITE") || rule.repeatWithinDays() != null;
@@ -250,14 +306,40 @@ public class Modules {
       problems.add("requiredElement");
     }
     var bound = bound(v.id());
+    // A version copied from an old one can still bind an element retired since.
+    if (bound.values().stream().anyMatch(e -> !e.published())) {
+      problems.add("retiredElement");
+    }
+    // Removing an element can leave the presentation pointing at it; the elements step fixes it.
+    if (!Presentation.problems(d.presentation(), bound, models.all()).isEmpty()) {
+      problems.add("presentation");
+    }
+    if (!Presentation.groupProblems(store.bindings(v.id())).isEmpty()) {
+      problems.add("groups");
+    }
+    // The word list as it is now: a word blocked since a rule was saved holds the rule back.
+    var words = wording.current();
     for (var r : store.rules(v.id())) {
-      if (!RuleRules.problems(r.conditions(), r.unless(), bound).isEmpty()
+      if (!RuleRules.problems(r.conditions(), r.unless(), bound, models.all(), questions.all())
+              .isEmpty()
           || r.messageEn().isBlank()
-          || r.messageFr().isBlank()) {
+          || r.messageFr().isBlank()
+          || !words.allowed(r.messageEn(), "en")
+          || !words.allowed(r.messageFr(), "fr")) {
         problems.add("rule:" + r.code());
       }
     }
+    // Each rule needs a made-up history that fires it and one that does not (Spec, Testing).
+    for (String code : testRuns.untested(testable(store.rules(v.id())))) {
+      problems.add("tests:" + code);
+    }
     return new Readiness(problems, warnings);
+  }
+
+  static List<TestRuns.Rule> testable(List<ModuleStore.Rule> rules) {
+    return rules.stream()
+        .map(r -> new TestRuns.Rule(r.code(), r.conditions(), r.unless()))
+        .toList();
   }
 
   @Transactional
@@ -322,6 +404,6 @@ public class Modules {
   }
 
   private static ModuleStore.Details empty() {
-    return new ModuleStore.Details("", "", "", "", null, "", "", null, "", "", null, null);
+    return new ModuleStore.Details("", "", "", "", null, "", "", null, "", "", null, null, null);
   }
 }

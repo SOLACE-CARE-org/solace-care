@@ -1236,25 +1236,16 @@
         "enrolment": "Enrolment",
         "minAge": "Minimum age",
         "reminder": "Suggested reminder",
-        "question": "Enrolment question",
-        "questionKind": {
-          "NONE": "None",
-          "YES_NO": "Yes or no",
-          "CHOICE": "Short choice"
-        },
-        "questionEn": "Question · EN",
-        "questionFr": "Question · FR",
-        "option": "Option {{n}}",
-        "optionCode": "Code",
-        "optionEn": "EN",
-        "optionFr": "FR",
-        "addOption": "Add an option",
-        "removeOption": "Remove option {{n}}",
         "questionNote": "Solace never asks for sex at birth. An enrolment answer can only switch rules off.",
         "preview": "Preview · catalogue card",
         "add": "Add",
         "save": "Save draft",
-        "next": "Next: elements"
+        "next": "Next: elements",
+        "questions": "Enrolment questions",
+        "questionsNone": "No context questions are published yet.",
+        "questionsHint": "Asked once when someone enrols, up to {{n}}. Every answer can be skipped.",
+        "oldQuestion": "Older enrolment question, kept until you remove it: {{question}}",
+        "removeOldQuestion": "Remove the older question"
       },
       "elements": {
         "library": "Element library",
@@ -1270,7 +1261,13 @@
         "note": "An element shared with another module is asked once a day for people in both. Above 6 elements the builder warns that logging may take longer than 30 seconds.",
         "tooMany": "More than 6 elements: logging may take longer than 30 seconds.",
         "back": "Back",
-        "next": "Next: rules"
+        "next": "Next: rules",
+        "group": "Group",
+        "ungroup": "Ungroup",
+        "groupCode": "Group code",
+        "groupLabelEn": "Group label · EN",
+        "groupLabelFr": "Group label · FR",
+        "groupNote": "Grouped elements show together under one label. Elements in a group sit next to each other."
       },
       "rules": {
         "none": "No rules yet. A module without rules only logs.",
@@ -1280,11 +1277,6 @@
         "conditions": "Conditions: all must hold (1–3)",
         "signal": "Signal",
         "daily": "{{name}}, daily",
-        "signals": {
-          "cycle_length_days": "Cycle length",
-          "period_days": "Period length",
-          "very_heavy_days": "Very heavy days"
-        },
         "operator": "Operator",
         "operators": {
           "days_in_window": "days in window",
@@ -1323,7 +1315,7 @@
         "messageEn": "Message · EN",
         "messageFr": "Message · FR",
         "placeholders": "You can use {n}, {threshold}, {window}, {count}, {average} and {logged}.",
-        "blockedNote": "Words that suggest a diagnosis are blocked. Unless conditions: {{unless}} (profile fields and the enrolment answer can only switch a rule off).",
+        "blockedNote": "Words that suggest a diagnosis are blocked. Unless conditions: {{unless}} (answers to context questions can only switch a rule off).",
         "unlessNone": "none",
         "needsFixing": "This rule needs fixing before the version can be submitted.",
         "save": "Save rule",
@@ -1334,22 +1326,16 @@
         "fires": "Fires",
         "doesNotFire": "Does not fire",
         "switchedOff": "Switched off by unless",
-        "history": {
-          "regular_cycles": "Regular cycles",
-          "long_cycles": "Long cycles",
-          "long_cycles_hormonal_treatment": "Long cycles, hormonal treatment",
-          "long_periods": "Long periods",
-          "heavy_flow": "Heavy flow",
-          "no_period": "No period",
-          "no_period_trying_to_conceive": "No period, trying to conceive",
-          "low_mood_two_weeks": "Low mood for two weeks",
-          "good_mood": "Good mood",
-          "short_sleep": "Short sleep",
-          "enough_sleep": "Enough sleep",
-          "sparse_logging": "Sparse logging"
-        },
         "back": "Back",
-        "submit": "Submit for clinical review"
+        "submit": "Submit for clinical review",
+        "unlessTitle": "Switch off when",
+        "unlessQuestion": "Question",
+        "unlessAnswer": "Answer",
+        "unlessOld": "Older condition: {{field}}",
+        "removeUnless": "Remove condition {{n}}",
+        "addUnless": "Add an answer that switches it off",
+        "yes": "Yes",
+        "no": "No"
       },
       "problems": {
         "title": "Before it can be submitted",
@@ -1360,7 +1346,11 @@
         "image": "A card image",
         "elements": "At least one element",
         "requiredElement": "At least one required element",
-        "rule": "Fix rule {{code}}"
+        "rule": "Fix rule {{code}}",
+        "presentation": "How the app shows it fits the elements",
+        "groups": "Grouped elements next to each other with one label",
+        "tests": "Rule {{code}} needs a test history that fires it and one that does not",
+        "retiredElement": "Only published elements"
       },
       "review": {
         "title": "Clinical review",
@@ -1385,7 +1375,10 @@
           "minAge": "Minimum age",
           "reminder": "Suggested reminder",
           "question": "Enrolment question",
-          "elements": "Elements"
+          "elements": "Elements",
+          "questions": "Enrolment questions",
+          "groups": "Element groups",
+          "presentation": "How the app shows it"
         },
         "newImage": "New image",
         "ruleField": "{{code}}, {{part}}",
@@ -1412,6 +1405,69 @@
         "publish": "Publish v{{n}}",
         "retire": "Retire v{{n}}",
         "notInReview": "This version is not waiting for review."
+      },
+      "shown": {
+        "title": "How the app shows it",
+        "note": "Every part is optional. A text needs EN and FR, at most 60 characters.",
+        "titleEn": "Logging title · EN",
+        "titleFr": "Logging title · FR",
+        "saveEn": "Save button · EN",
+        "saveFr": "Save button · FR",
+        "episode": "Day shown in the header",
+        "noEpisode": "None",
+        "dayEn": "Day label · EN",
+        "dayFr": "Day label · FR",
+        "historyEn": "Past episodes title · EN",
+        "historyFr": "Past episodes title · FR",
+        "dayHint": "The day label must contain {{n}} where the day number goes.",
+        "trends": "Charted on Trends",
+        "noTrends": "Save elements first to choose what Trends charts.",
+        "trendsHint": "Up to 12, in the order chosen. With none chosen, Trends charts every element it can.",
+        "quickLog": "One tap on Home",
+        "noQuickLog": "None",
+        "refused": "The elements are saved, but how the app shows it does not fit them. Check that each text has EN and FR, and that the day label contains {{n}}.",
+        "quickEn": "Question over it · EN",
+        "quickFr": "Question over it · FR"
+      },
+      "history": {
+        "open": "Add a test history",
+        "title": "Add a test history",
+        "note": "Made up, never a real person. Built back from today. Once added, it is kept as it is.",
+        "code": "Code",
+        "nameEn": "Name · EN",
+        "nameFr": "Name · FR",
+        "part": "Part {{n}}",
+        "pattern": "Pattern",
+        "patterns": {
+          "constant": "The same value every day",
+          "alternating": "Values in turn",
+          "sparse": "One day in a few",
+          "episodes": "Episodes, such as cycles"
+        },
+        "element": "Element",
+        "start": "Starts with",
+        "lengths": "Lengths of past episodes in days, oldest first, separated by commas",
+        "currentDay": "Day of the current episode today",
+        "activity": "Logged during each episode",
+        "activeValue": "Value at the start of each episode",
+        "activeDays": "For how many days",
+        "afterValue": "Value after that",
+        "afterDays": "For how many days (0 for none)",
+        "days": "Days back from today",
+        "value": "Value",
+        "values": "Values in turn, separated by commas",
+        "every": "One day in",
+        "choices": "Values: {{values}}",
+        "remove": "Remove",
+        "removePart": "Remove part {{n}}",
+        "addPart": "Add another element",
+        "answers": "Answers for unless",
+        "notAnswered": "Not answered",
+        "cancel": "Cancel",
+        "add": "Add history",
+        "codeTaken": "A history with this code already exists.",
+        "refused": "Tracking cannot build this history. Check each value fits its element and every name has EN and FR.",
+        "notAllowed": "Only drafters and Clinical reviewers can add test histories."
       }
     },
     "healthCheck": {
@@ -1950,6 +2006,386 @@
         "tracking_rules_wording": "Wording a rule's message may not use (blocked), and phrases allowed anyway"
       },
       "evalFor": "Evaluation cases for {{feature}}"
+    },
+    "elements": {
+      "title": "Elements",
+      "subtitle": "The things people can log. Draft one from a view the app already has. A clinical reviewer approves it before any module can use it.",
+      "manage": "Elements",
+      "new": "New element",
+      "empty": "No elements yet.",
+      "col": {
+        "element": "Element",
+        "view": "How the app asks",
+        "published": "Published",
+        "workingOn": "Working on"
+      },
+      "back": "Elements",
+      "newTitle": "New element",
+      "heading": "{{name}} v{{n}}",
+      "code": "Code",
+      "codeHint": "Lower case letters, digits and underscores. Modules and rules refer to the element by this code, so it cannot change later.",
+      "codeTaken": "This element already has a version being worked on.",
+      "valueType": "Type of answer",
+      "type": {
+        "INT": "A point on a scale",
+        "MINUTES": "A length of time",
+        "ENUM": "One choice from a list",
+        "BOOL": "Yes or no",
+        "DATE": "A dated event",
+        "TEXT": "A private note"
+      },
+      "view": "How the app asks",
+      "views": {
+        "scale_5": "Five labelled buttons",
+        "duration_stepper": "Hours and minutes stepper",
+        "choice_chips": "Choice chips",
+        "toggle": "Yes or no switch",
+        "flow_calendar": "Day by day on a calendar",
+        "event_marker": "One tap marks the day",
+        "free_text": "Private note"
+      },
+      "noView": "No view in the app takes this. A new view is app work.",
+      "limits": "Limits",
+      "min": "Lowest",
+      "max": "Highest",
+      "step": "Step (minutes)",
+      "maxLength": "Longest note (characters)",
+      "choices": "Choices",
+      "points": "A label for each point",
+      "point": "Point {{n}}",
+      "valueCode": "Code",
+      "labelEn": "English",
+      "labelFr": "French",
+      "addChoice": "Add a choice",
+      "removeChoice": "Remove {{code}}",
+      "props": "View settings",
+      "prop": {
+        "start": "Where the stepper starts (minutes)"
+      },
+      "icon": "Icon",
+      "nameEn": "Name in English",
+      "nameFr": "Name in French",
+      "helpEn": "Help in English (optional)",
+      "helpFr": "Help in French (optional)",
+      "preview": "On the phone",
+      "previewIn": {
+        "en": "In English",
+        "fr": "In French"
+      },
+      "hours": "{{h}} h {{m}}",
+      "yes": "Yes",
+      "save": "Save draft",
+      "saved": "Saved.",
+      "submit": "Submit for clinical review",
+      "minApp": "Shown on app {{v}} and later",
+      "readOnly": "Start a new version to change the element.",
+      "newVersion": "Start a new version",
+      "openWorking": "Open v{{n}}",
+      "boundBy": "{{n}} module versions use this version, so it cannot be retired yet.",
+      "publish": "Publish v{{n}}",
+      "retire": "Retire v{{n}}",
+      "problems": {
+        "title": "Before it can be submitted",
+        "labels": "A name in English and French, and help in both or neither",
+        "values": "A label for every choice in English and French",
+        "inputView": "A view the app has that takes this type of answer",
+        "viewProps": "View settings that the view accepts, within the limits",
+        "icon": "An icon from the app's set",
+        "constraints": "Limits that fit the type of answer"
+      },
+      "review": {
+        "title": "Clinical review",
+        "approve": "Approve",
+        "return": "Return with comments",
+        "comments": "Comments",
+        "approved": "Approved by {{who}}.",
+        "drafter": "You drafted this version, so another reviewer approves it.",
+        "waiting": "Waiting for a clinical reviewer.",
+        "decision": {
+          "APPROVED": "{{who}} approved",
+          "RETURNED": "{{who}} returned it"
+        },
+        "commentsHint": "Needed to return it. The drafter sees them.",
+        "history": "Review history"
+      },
+      "basics": "What it records",
+      "names": "Name and help",
+      "remove": "Remove",
+      "emptyBody": "Elements are the things people log, such as sleep or pain. Draft one from a view the app already has.",
+      "meta": "Code {{code}} · Drafted by {{who}}",
+      "newIntro": "Name it in English and French, then choose what it records and how the app asks.",
+      "helpHint": "Help is one short line under the name. Give it in both languages or in neither.",
+      "chooseIcon": "Choose an icon",
+      "choicesHint": "Rules refer to a choice by its code. Every choice needs a label in both languages.",
+      "pointsHint": "One label for each point of the scale, in both languages.",
+      "pointCol": "Point",
+      "choiceEnN": "{{n}} in English",
+      "choiceFrN": "{{n}} in French",
+      "choiceCodeN": "Choice {{n}} code",
+      "publishHint": "Publishing makes this version available to modules. Modules keep the version they were built with until they publish again."
+    },
+    "episodes": {
+      "title": "Episode models",
+      "manage": "Episode models",
+      "subtitle": "How the app finds episodes, such as a cycle or a migraine attack, in what people log, and what it measures in each. Built from published elements. A clinical reviewer approves each version.",
+      "new": "New episode model",
+      "empty": "No episode models yet.",
+      "col": {
+        "model": "Model",
+        "reads": "Reads",
+        "published": "Published",
+        "workingOn": "Working on"
+      },
+      "back": "Episode models",
+      "newTitle": "New episode model",
+      "heading": "{{name}} v{{n}}",
+      "basics": "Name",
+      "code": "Code",
+      "codeHint": "Lower case letters, digits and underscores. Rules read its measures as code.measure, so it cannot change later.",
+      "codeTaken": "This model already has a version being worked on.",
+      "nameEn": "Name in English",
+      "nameFr": "Name in French",
+      "finding": "How episodes are found",
+      "start": "What marks a start",
+      "end": "What marks an end (optional)",
+      "activity": "Day-by-day activity (optional)",
+      "none": "None",
+      "active": "Values that count as active",
+      "gap": "Days without activity before it ends",
+      "gapHint": "After this many quiet days, the next active day starts a new episode.",
+      "span": "How long an episode lasts",
+      "spans": {
+        "UNTIL_NEXT_START": "Until the next one starts, as a cycle does",
+        "UNTIL_END": "Until its end, as an attack does"
+      },
+      "metrics": "What each episode measures",
+      "metricsHint": "Each complete episode gives one number per measure. The episode still under way is never counted.",
+      "metricCode": "Code",
+      "metricKind": "Measure",
+      "metricValue": "Value counted",
+      "kinds": {
+        "LENGTH_DAYS": "Length in days",
+        "ACTIVE_DAYS": "Active days",
+        "DAYS_WITH_VALUE": "Days with one value"
+      },
+      "labelEn": "English",
+      "labelFr": "French",
+      "addMetric": "Add a measure",
+      "removeMetric": "Remove {{code}}",
+      "remove": "Remove",
+      "save": "Save draft",
+      "saved": "Saved.",
+      "submit": "Submit for clinical review",
+      "readOnly": "Start a new version to change the model.",
+      "publishHint": "Publishing replaces the version in use and rebuilds everyone's episodes from what they logged.",
+      "usedBy": "{{n}} module versions read this model, so it cannot be retired yet.",
+      "tests": {
+        "title": "Test histories",
+        "hint": "See what this version finds in each made-up history. Nothing is stored.",
+        "run": "Run on the test histories",
+        "found": "{{n}} episodes, {{c}} complete",
+        "afterSave": "Save the draft to run it on the test histories.",
+        "again": "Run again"
+      },
+      "problems": {
+        "title": "Before it can be submitted",
+        "start": "A published event element that marks the start",
+        "end": "An end that is a published event element, other than the start",
+        "activity": "An activity element that is published and records one choice from a list",
+        "activeValues": "At least one active value from the activity element's choices",
+        "span": "An end or an activity element, so an episode that lasts until its end can end",
+        "metrics": "One to eight measures with different codes that fit the elements, keeping every published measure",
+        "labels": "Names for the model and each measure in English and French"
+      },
+      "emptyBody": "An episode model finds stretches such as a cycle or an attack in what people log, and measures each one.",
+      "meta": "Code {{code}} · Drafted by {{who}}",
+      "newIntro": "Choose the elements that mark an episode and what to measure in each one.",
+      "findingHint": "An episode starts on the day the start element is logged. It ends at the end element, or after a run of days with no activity.",
+      "choose": "Choose",
+      "metricN": "Measure {{n}}"
+    },
+    "questions": {
+      "title": "Context questions",
+      "manage": "Context questions",
+      "subtitle": "Questions about the person that can switch a rule off for them, such as whether they are trying to get pregnant. Every answer is optional and stays in Tracking. A clinical reviewer approves each version.",
+      "new": "New context question",
+      "empty": "No context questions yet.",
+      "col": {
+        "question": "Question",
+        "asked": "Asked",
+        "published": "Published",
+        "workingOn": "Working on"
+      },
+      "back": "Context questions",
+      "newTitle": "New context question",
+      "heading": "{{code}} v{{n}}",
+      "basics": "Question",
+      "code": "Code",
+      "codeHint": "Lower case letters, digits and underscores. Modules and rules refer to the question by this code, so it cannot change later.",
+      "codeTaken": "This question already has a version being worked on.",
+      "questionEn": "Question in English",
+      "questionFr": "Question in French",
+      "type": "How it is answered",
+      "types": {
+        "YES_NO": "Yes or no",
+        "ONE_CHOICE": "One choice",
+        "MANY_CHOICES": "Several choices"
+      },
+      "scope": "Where the app asks it",
+      "scopes": {
+        "PROFILE": "On About you, where people can change it",
+        "ENROLMENT": "When joining a module that uses it"
+      },
+      "scopeShort": {
+        "PROFILE": "About you",
+        "ENROLMENT": "On joining"
+      },
+      "options": "Choices",
+      "optionsHint": "Two to twelve choices. Rules refer to a choice by its code.",
+      "optionCode": "Code",
+      "optionEn": "English",
+      "optionFr": "French",
+      "addOption": "Add a choice",
+      "removeOption": "Remove {{code}}",
+      "remove": "Remove",
+      "save": "Save draft",
+      "saved": "Saved.",
+      "submit": "Submit for clinical review",
+      "readOnly": "Start a new version to change the question.",
+      "publishHint": "Publishing replaces the version in use. Answers people already gave are kept.",
+      "usedBy": "{{n}} module versions ask this question or read it in a rule, so it cannot be retired yet.",
+      "preview": {
+        "title": "On the phone",
+        "yes": "Yes",
+        "no": "No",
+        "skip": "Skip",
+        "where": {
+          "PROFILE": "Shown on About you.",
+          "ENROLMENT": "Shown when someone joins a module that uses it."
+        },
+        "optional": "Optional. People can leave it unanswered.",
+        "optionalMany": "Optional. People can choose several, or none."
+      },
+      "problems": {
+        "title": "Before it can be submitted",
+        "type": "Answered the same way as the published version",
+        "question": "The question in English and French, up to 200 characters",
+        "options": "Two to twelve choices with different codes and names in both languages, keeping every choice already published (none for yes or no)"
+      },
+      "emptyBody": "Context questions let a person say something about themselves, such as using contraception, so a rule can stay quiet for them.",
+      "meta": "Code {{code}} · Drafted by {{who}}",
+      "newIntro": "Write the question in English and French, choose how it is answered and where the app asks it.",
+      "optionEnN": "Choice {{n}} in English",
+      "optionFrN": "Choice {{n}} in French",
+      "optionCodeN": "Choice {{n}} code"
+    },
+    "wording": {
+      "title": "Word list and settings",
+      "subtitle": "The words rule messages may not use, and the numbers Tracking runs with.",
+      "manage": "Word list and settings",
+      "words": {
+        "title": "Word list",
+        "help": "A rule message cannot be saved or submitted if it uses a blocked word. A word ending in * blocks every ending. Allowed phrases, such as \"not a diagnosis\", are set aside first. Clinical reviewers keep this list.",
+        "col": {
+          "pattern": "Word or phrase",
+          "language": "Language",
+          "kind": "Kind",
+          "addedBy": "Added by"
+        },
+        "kind": {
+          "BLOCK": "Blocked",
+          "ALLOW": "Allowed"
+        },
+        "language": {
+          "en": "English",
+          "fr": "French"
+        },
+        "launch": "Launch list",
+        "add": "Add",
+        "pattern": "Word or phrase",
+        "remove": "Remove {{pattern}}",
+        "invalid": "Use letters, digits, spaces, apostrophes or hyphens, and at most one * at the end.",
+        "taken": "This is already on the list.",
+        "try": "Try a message",
+        "tryText": "Message",
+        "check": "Check",
+        "passes": "This message passes the word list.",
+        "blocked": "It uses: {{patterns}}",
+        "removeCol": "Remove",
+        "count": "{{n}} entries",
+        "filter": "Show",
+        "all": "All",
+        "addTitle": "Add a word or phrase",
+        "tryHint": "Paste a rule message to see whether the word list lets it through.",
+        "blockedLead": "Blocked.",
+        "none": "Nothing on the list matches."
+      },
+      "settings": {
+        "title": "Tracking settings",
+        "help": "Operations and Super admins change these. Every change needs a reason and is kept in the audit log.",
+        "name": {
+          "snooze_days": "Snoozed card stays hidden for",
+          "nudge_reminder_window_hours": "A late logging reminder may still go out for",
+          "nudge_risk_pause_days": "Reminders pause after a safety flag for"
+        },
+        "unit": {
+          "days": "{{n}} days",
+          "hours": "{{n}} hours"
+        },
+        "changedBy": "Changed by {{who}}, {{when}}",
+        "edit": "Change {{name}}",
+        "newValue": "New value",
+        "reason": "Reason for the change",
+        "save": "Save change",
+        "cancel": "Cancel",
+        "outOfRange": "Choose a value from {{min}} to {{max}}.",
+        "change": "Change",
+        "defaultIs": "Default {{value}}",
+        "hint": {
+          "snooze_days": "When someone snoozes a suggestion card.",
+          "nudge_reminder_window_hours": "After the time the person chose. Later than this, the reminder is skipped.",
+          "nudge_risk_pause_days": "No logging reminders while a safety flag is open, and for this long after."
+        },
+        "dialogTitle": "Change: {{name}}",
+        "current": "Now {{value}}. Default {{default}}.",
+        "range": "From {{min}} to {{max}}.",
+        "reasonHint": "Kept in the audit log with your name.",
+        "unitName": {
+          "days": "days",
+          "hours": "hours"
+        }
+      }
+    },
+    "trackingNav": {
+      "label": "Tracking setup",
+      "modules": "Modules",
+      "elements": "Elements",
+      "episodes": "Episode models",
+      "questions": "Context questions",
+      "wording": "Word list and settings"
+    },
+    "versionSteps": {
+      "label": "Where this version is",
+      "done": "Done:",
+      "DRAFT": "Draft",
+      "REVIEW": "Clinical review",
+      "PUBLISHED": "Published"
+    },
+    "requirements": {
+      "title": "Before it can be submitted",
+      "afterSave": "Save the draft and the checks appear here.",
+      "ready": "Everything is in place. It can go to clinical review.",
+      "left": "{{n}} of {{total}} still to do",
+      "met": "Done:",
+      "notMet": "To do:"
+    },
+    "versionLocked": {
+      "IN_REVIEW": "In clinical review.",
+      "PUBLISHED": "Published.",
+      "RETIRED": "Retired."
+    },
+    "versionChange": {
+      "title": "Change it"
     }
   },
   "roleChoice": {
@@ -2652,7 +3088,6 @@
     "offlineTitle": "You're offline.",
     "offlineBody": "Booking, payments and calls need a connection.",
     "emergencyOffline": "Emergency numbers work offline",
-    "feeling": "How are you feeling today?",
     "feelingSaved": "Saved for today. Change it any time today."
   },
   "intro": {
@@ -2689,8 +3124,8 @@
     "addModule": "Add a module",
     "notLoggedToday": "Not logged today",
     "loggedToday": "Logged today",
-    "cycleDayNotLogged": "Cycle day {{n}} · not logged today",
-    "cycleDayLogged": "Cycle day {{n}} · logged today",
+    "dayNotLogged": "{{day}} · not logged today",
+    "dayLogged": "{{day}} · logged today",
     "seePattern": "{{module}} · see the pattern",
     "waitingToSync": "Waiting to sync",
     "loggedOnPhone": "Logged today at {{time}} on this phone",
@@ -2718,18 +3153,15 @@
     },
     "log": {
       "title": "Log today",
-      "checkinTitle": "How was today?",
       "header": "{{module}} · {{date}}",
-      "headerCycle": "{{module}} · {{date}} · cycle day {{n}}",
       "optional": "(optional)",
       "notePrivate": "Private. A specialist sees notes only if you say yes to sharing them.",
       "save": "Save today's log",
-      "saveCheckin": "Save check-in",
       "decrease": "Less",
       "increase": "More",
       "hours": "{{h}} h {{m}}",
       "nothingYet": "Choose at least one answer to save.",
-      "periodDates": "Period dates"
+      "headerDay": "{{module}} · {{date}} · {{day}}"
     },
     "trend": {
       "title": "{{module}} trends",
@@ -2753,7 +3185,6 @@
       "reminder": "Daily reminder",
       "reminderLine": "{{time}} · stops if you ignore 5 days in a row",
       "reminderOff": "Off",
-      "cycles": "Your last cycles",
       "cycleLine": "{{days}} days",
       "leave": "Stop tracking {{module}}",
       "leaveNote": "What you logged stays yours, and you can add the module again any time."
@@ -2783,6 +3214,20 @@
       "start": "Start tracking {{count}} modules",
       "startOne": "Start tracking 1 module",
       "skip": "Skip for now"
+    },
+    "about": {
+      "title": "About you",
+      "intro": "A few optional questions so your recommendations fit you. An answer can only stop a recommendation from showing, never add one. Change or clear an answer whenever you like.",
+      "none": "Questions appear here when something you track uses them.",
+      "many": "Choose all that apply.",
+      "enrolIntro": "These are optional. An answer can only stop a recommendation from showing.",
+      "clear": "Clear answer",
+      "clearFor": "Clear your answer to: {{question}}",
+      "unanswered": "Not answered",
+      "saved": "Saved.",
+      "notSaved": "Your answer wasn't saved. Check your connection and try again.",
+      "noneTitle": "Nothing to answer for now",
+      "privacy": "Your answers stay in your tracking. They are only used to decide which recommendations to leave out."
     }
   },
   "healthCheck": {
